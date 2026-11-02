@@ -50,7 +50,7 @@ class InvoiceStoreTest {
         val ids = dao.companyPendingOnce().map { it.id }
 
         val n1 = app.engine.nextInvoiceNumber()
-        assertTrue(Regex("NBD-\\d{8}-001").matches(n1))
+        assertTrue(Regex("GBK-\\d{8}-001").matches(n1))
         val saved = app.engine.saveInvoice(info(n1, ids), ids)
         assertEquals(n1, saved.number)
         assertEquals(231.0, saved.total, 0.001)
@@ -67,7 +67,7 @@ class InvoiceStoreTest {
         assertTrue(txns.all { n1 in it.invoiceNo.orEmpty() })
         assertEquals(2, txns.count { TxnFilter(query = n1).matches(it, it.amount) })
         assertEquals(2, txns.count { TxnFilter(query = "-001").matches(it, it.amount) })
-        assertEquals(0, txns.count { TxnFilter(query = "NBD-19990101-001").matches(it, it.amount) })
+        assertEquals(0, txns.count { TxnFilter(query = "GBK-19990101-001").matches(it, it.amount) })
 
         // بحث الفواتير: بالرقم أو الشركة أو المبلغ
         assertTrue(invoiceMatches(saved, n1))

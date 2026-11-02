@@ -62,7 +62,7 @@ fun InvoiceSheet(
     var employee by remember { mutableStateOf(s.invoiceEmployee) }
     var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
-    // رقم الفاتورة من قاعدة البيانات (NBD-يوم-001، 002…): بيتحفظ مع الفاتورة وبتدوّر بيه بعدين
+    // رقم الفاتورة من قاعدة البيانات (GBK-يوم-001، 002…): بيتحفظ مع الفاتورة وبتدوّر بيه بعدين
     var number by remember { mutableStateOf<String?>(null) }
     var savedNumber by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { number = vm.nextInvoiceNumber() }

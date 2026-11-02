@@ -104,7 +104,7 @@ object CompanyInvoice {
     )
 
     fun number(now: LocalDateTime = LocalDateTime.now()) =
-        "NBD-%04d%02d%02d-%02d%02d".format(now.year, now.monthValue, now.dayOfMonth, now.hour, now.minute)
+        "GBK-%04d%02d%02d-%02d%02d".format(now.year, now.monthValue, now.dayOfMonth, now.hour, now.minute)
 
     private fun exportsDir(ctx: Context) = File(ctx.cacheDir, "exports").apply { mkdirs() }
 

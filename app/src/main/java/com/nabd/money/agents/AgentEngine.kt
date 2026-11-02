@@ -681,10 +681,10 @@ class AgentEngine(
     private fun removeNo(existing: String?, no: String) =
         existing.orEmpty().split(',').map { it.trim() }.filter { it.isNotBlank() && it != no }.joinToString(",").ifBlank { null }
 
-    /** رقم الفاتورة الجاية: NBD-يوم-001 ثم 002… وماتتكررش */
+    /** رقم الفاتورة الجاية: GBK-يوم-001 ثم 002… وماتتكررش */
     suspend fun nextInvoiceNumber(at: Long = now()): String = mutex.withLock {
         val d = Dates.toLocal(at)
-        val prefix = "NBD-%04d%02d%02d-".format(d.year, d.monthValue, d.dayOfMonth)
+        val prefix = "GBK-%04d%02d%02d-".format(d.year, d.monthValue, d.dayOfMonth)
         var n = dao.countInvoicesWithPrefix(prefix) + 1
         while (dao.invoiceByNumber(prefix + "%03d".format(n)) != null) n++
         prefix + "%03d".format(n)

@@ -86,7 +86,7 @@ fun InvoicesSheet(vm: AppViewModel, onDismiss: () -> Unit) {
             Text("كل فاتورة بتطبعها أو تبعتها بتتحفظ هنا برقمها وبنودها.", style = MaterialTheme.typography.bodySmall, color = NabdColors.TextDim)
             OutlinedTextField(
                 q, { q = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp),
-                label = { Text("ابحث برقم الفاتورة أو الشركة أو المبلغ") }, placeholder = { Text("مثلاً NBD-20261029-001 أو 001") },
+                label = { Text("ابحث برقم الفاتورة أو الشركة أو المبلغ") }, placeholder = { Text("مثلاً GBK-20261102-001 أو 001") },
                 leadingIcon = { androidx.compose.material3.Icon(Icons.Rounded.Search, null) },
             )
             if (all.isEmpty()) {

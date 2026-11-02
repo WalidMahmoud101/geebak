@@ -77,7 +77,7 @@ data class Txn(
 @Entity(tableName = "invoices", indices = [Index(value = ["number"], unique = true)])
 data class Invoice(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    /** NBD-20261029-001 */
+    /** GBK-20261102-001 */
     val number: String,
     val createdAt: Long,
     val company: String,
