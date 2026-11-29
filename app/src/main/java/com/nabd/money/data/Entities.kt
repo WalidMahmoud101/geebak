@@ -120,6 +120,7 @@ data class Insight(
     val timestamp: Long,
     val dedupKey: String,
     val read: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val archived: Boolean = false,
 )
 
 data class AgentStat(val agentId: String, val cnt: Int, val last: Long?)

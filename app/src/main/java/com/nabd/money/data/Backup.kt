@@ -160,11 +160,11 @@ object Backup {
 
     private fun insightJson(i: Insight) = JSONObject()
         .put("id", i.id).put("agentId", i.agentId).put("title", i.title).put("body", i.body)
-        .put("severity", i.severity).put("timestamp", i.timestamp).put("dedupKey", i.dedupKey).put("read", i.read)
+        .put("severity", i.severity).put("timestamp", i.timestamp).put("dedupKey", i.dedupKey).put("read", i.read).put("archived", i.archived)
 
     private fun insight(o: JSONObject) = Insight(
         id = o.getLong("id"), agentId = o.getString("agentId"), title = o.getString("title"), body = o.getString("body"),
         severity = o.getInt("severity"), timestamp = o.getLong("timestamp"), dedupKey = o.getString("dedupKey"),
-        read = o.optBoolean("read"),
+        read = o.optBoolean("read"), archived = o.optBoolean("archived"),
     )
 }

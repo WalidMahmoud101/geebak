@@ -41,6 +41,12 @@ class InstaPayCaptureTest {
         assertEquals(2, savedRequests.size)
         assertEquals(true, savedRequests.all { it.read })
 
+        val request = savedRequests.first()
+        dao.archiveInstaPayRequest(request.id, true)
+        assertEquals(true, dao.instaPayRequests().first().first { it.id == request.id }.archived)
+        dao.archiveInstaPayRequest(request.id, false)
+        assertEquals(false, dao.instaPayRequests().first().first { it.id == request.id }.archived)
+
         val paid = sent.copy(text = "You have received 1000.00 EGP from sayed2289@instapay", timestamp = timestamp + 2)
         assertEquals(false, app.engine.captureInstaPayRequest(paid, notify = false))
         assertEquals(Direction.IN, app.engine.ingest(paid, notify = false)?.direction)
@@ -53,6 +59,28 @@ class InstaPayCaptureTest {
         assertEquals(false, app.engine.captureInstaPayRequest(laterPaidRequest, notify = false))
         assertEquals(Direction.IN, app.engine.ingest(laterPaidRequest, notify = false)?.direction)
         assertEquals(2, app.db.dao().allTxnsOnce().size)
+
+        val accepted = receivedRequest.copy(text = "Payment request for 500.25 EGP was accepted", timestamp = timestamp + 5)
+        assertNull(app.engine.ingest(accepted, notify = false))
+        val outgoing = accepted.copy(text = "You have paid a payment request for 500.25 EGP", timestamp = timestamp + 6)
+        val debit = app.engine.ingest(outgoing, notify = false)!!
+        assertEquals(Direction.OUT, debit.direction)
+        assertEquals(500.25, debit.amount, 0.001)
+        assertEquals(1249.75, dao.account(debit.accountId!!)!!.balance, 0.001)
+
+    }
+
+    @Test
+    fun readsVodafoneWalletBalanceWithPiastres() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<NabdApp>()
+        app.startupJob?.join()
+        val sms = RawMessage(TxnSource.SMS, "VF-Cash ", text = "رصيد حسابك في فودافون كاش الحالي 666.57 جنيه./",
+            timestamp = System.currentTimeMillis())
+        assertNull(app.engine.ingest(sms, notify = false))
+        val wallet = app.db.dao().accountsOnce().single { it.agentId == "vodafone_cash" }
+        assertEquals(true, wallet.balanceKnown)
+        assertEquals(666.57, wallet.balance, 0.001)
+        assertEquals(0, app.db.dao().allTxnsOnce().size)
     }
 
     @Test

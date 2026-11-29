@@ -59,10 +59,11 @@ class AgentEngine(
         // بعد "ابدأ من جديد" الرسائل القديمة ماترجعش
         if (m.timestamp < settings.ignoreBefore) return null
         val agent = AgentRegistry.sources.firstOrNull { settings.isEnabled(it.id) && it.matches(m) } ?: return null
-        if (agent.id == "instapay" && InstaPayRequest.pending("${m.title}\n${m.text}") != null) return null
+        val notificationText = "${m.title}\n${m.text}"
+        val confirmedDirection = if (agent.id == "instapay") InstaPayRequest.confirmedDirection(notificationText) else null
+        if (agent.id == "instapay" && InstaPayRequest.isRequest(notificationText) && confirmedDirection == null) return null
         val parsed = agent.parse(m) ?: return null
-        val p = if (agent.id == "instapay" && InstaPayRequest.paidToYou("${m.title}\n${m.text}"))
-            parsed.copy(direction = Direction.IN) else parsed
+        val p = if (confirmedDirection != null) parsed.copy(direction = confirmedDirection) else parsed
         val account = resolveAccount(agent, m, p)
 
         val amount = p.amount

@@ -110,6 +110,8 @@ fun HomeScreen(
     val month by vm.thisMonthTxns.collectAsStateWithLifecycle()
     val insights by vm.insights.collectAsStateWithLifecycle()
     val instaPayRequests by vm.instaPayRequests.collectAsStateWithLifecycle()
+    var showArchivedRequests by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val visibleRequests = instaPayRequests.filter { it.archived == showArchivedRequests }
     val salary by vm.salary.collectAsStateWithLifecycle()
     val companyPending by vm.companyPending.collectAsStateWithLifecycle()
     val update by vm.update.collectAsStateWithLifecycle()
@@ -197,11 +199,18 @@ fun HomeScreen(
         }
         if (instaPayRequests.isNotEmpty()) {
             item(key = "instapay-requests") {
-                Text("طلبات الدفع على InstaPay", style = MaterialTheme.typography.titleSmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("طلبات الدفع على InstaPay", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                    TextButton(onClick = { showArchivedRequests = !showArchivedRequests }) {
+                        Text(if (showArchivedRequests) "الطلبات الحالية" else "الطلبات المحذوفة")
+                    }
+                }
             }
-            items(instaPayRequests.size, key = { "instapay-request-${instaPayRequests[it].id}" }) { index ->
-                val request = instaPayRequests[index]
-                InsightRow(request, showDate = true) { vm.dismissInsight(request) }
+            items(visibleRequests.size, key = { "instapay-request-${visibleRequests[it].id}" }) { index ->
+                val request = visibleRequests[index]
+                InsightRow(request, showDate = true, restore = request.archived) {
+                    vm.archiveInstaPayRequest(request, !request.archived)
+                }
             }
         }
 
@@ -544,7 +553,7 @@ private fun PermissionCard(perms: Perms) {
 }
 
 @Composable
-fun InsightRow(i: Insight, showDate: Boolean = false, onDismiss: () -> Unit) {
+fun InsightRow(i: Insight, showDate: Boolean = false, restore: Boolean = false, onDismiss: () -> Unit) {
     val agent = AgentRegistry.byId(i.agentId)
     val c = when (i.severity) {
         2 -> NabdColors.Danger
@@ -560,8 +569,12 @@ fun InsightRow(i: Insight, showDate: Boolean = false, onDismiss: () -> Unit) {
                 Text(i.body, style = MaterialTheme.typography.bodySmall, color = NabdColors.TextDim)
                 if (showDate) Text(Dates.date(i.timestamp), style = MaterialTheme.typography.labelSmall, color = NabdColors.TextDim)
             }
-            IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                Icon(Icons.Rounded.Close, "إخفاء", tint = NabdColors.TextFaint, modifier = Modifier.size(16.dp))
+            if (restore) {
+                TextButton(onClick = onDismiss) { Text("استرجاع") }
+            } else {
+                IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+                    Icon(Icons.Rounded.Close, "إخفاء", tint = NabdColors.TextFaint, modifier = Modifier.size(16.dp))
+                }
             }
         }
     }

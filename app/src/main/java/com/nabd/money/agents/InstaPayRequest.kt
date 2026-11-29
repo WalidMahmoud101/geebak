@@ -1,5 +1,7 @@
 package com.nabd.money.agents
 
+import com.nabd.money.data.Direction
+
 /** A request is not a completed transfer, even when its notification contains an amount. */
 internal object InstaPayRequest {
     enum class Kind { SENT, RECEIVED, UNKNOWN }
@@ -9,7 +11,7 @@ internal object InstaPayRequest {
         RegexOption.IGNORE_CASE,
     )
     private val settled = Regex(
-        """\b(?:payment\s+(?:was\s+)?received|you\s+have\s+received\s+(?:EGP\s*)?[\d٠-٩][\d٠-٩.,]*|request\s+(?:has\s+been\s+|was\s+)?paid|collect(?:ion)?\s+request\s+(?:has\s+been\s+|was\s+)?paid|paid\s+(?:your\s+)?(?:collect|payment|money)\s+request)\b|تم\s+(?:دفع|تحصيل)\s+(?:طلب|المبلغ)|تم\s+استلام\s+(?:المبلغ|الفلوس|[\d٠-٩])|وصلت\s+الفلوس""",
+        """\b(?:payment\s+(?:was\s+)?received|you\s+have\s+received\s+(?:EGP\s*[\d٠-٩][\d٠-٩.,]*|[\d٠-٩][\d٠-٩.,]*\s*EGP)|request\s+(?:has\s+been\s+|was\s+)?paid|collect(?:ion)?\s+request\s+(?:has\s+been\s+|was\s+)?paid|paid\s+(?:your\s+)?(?:collect|payment|money)\s+request)\b|تم\s+(?:دفع|تحصيل)\s+(?:طلب|المبلغ)|تم\s+استلام\s+(?:المبلغ|الفلوس|[\d٠-٩])|وصلت\s+الفلوس""",
         RegexOption.IGNORE_CASE,
     )
     private val sent = Regex(
@@ -21,14 +23,25 @@ internal object InstaPayRequest {
         RegexOption.IGNORE_CASE,
     )
     private val paidToYou = Regex(
-        """\byour\s+(?:collect|payment|money)\s+request\b.{0,80}\b(?:has been|was|is now)\s+paid\b|(?:طلب\s+التحصيل\s+(?:الخاص\s+بك|الذي\s+أرسلته)).{0,80}(?:تم\s+دفعه|اتدفع|تم\s+تحصيله)""",
+        """\byour\s+(?:collect|payment|money)\s+request\b.{0,80}\b(?:has been|was|is now)\s+paid\b|\bpaid\s+your\s+(?:collect|payment|money)\s+request\b|\bpayment\s+(?:was\s+)?received\b|\byou\s+have\s+received\s+(?:EGP\s*\d|\d[\d.,]*\s*EGP\b)|تم\s+استلام\s+(?:المبلغ|الفلوس|[\d٠-٩])|(?:طلب\s+التحصيل\s+(?:الخاص\s+بك|الذي\s+أرسلته)).{0,80}(?:تم\s+دفعه|اتدفع|تم\s+تحصيله)""",
         setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
     )
 
-    fun paidToYou(text: String): Boolean = paidToYou.containsMatchIn(text)
+    private val paidByYou = Regex(
+        """\byou\s+(?:have\s+)?(?:successfully\s+)?paid\s+(?:(?:an?|the)\s+)?(?:(?:collect(?:ion)?|payment|money)\s+)?request\b|(?:تم\s+سدادك|قمت\s+(?:بـ)?(?:دفع|سداد)|دفعت|سددت)\s+طلب""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    fun confirmedDirection(text: String): Direction? = when {
+        paidByYou.containsMatchIn(text) -> Direction.OUT
+        paidToYou.containsMatchIn(text) -> Direction.IN
+        else -> null
+    }
+
+    fun isRequest(text: String): Boolean = request.containsMatchIn(text)
 
     fun pending(text: String): Kind? {
-        if (!request.containsMatchIn(text) || settled.containsMatchIn(text) || paidToYou(text)) return null
+        if (!isRequest(text) || settled.containsMatchIn(text) || confirmedDirection(text) != null) return null
         return when {
             sent.containsMatchIn(text) -> Kind.SENT
             received.containsMatchIn(text) -> Kind.RECEIVED

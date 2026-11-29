@@ -1,2 +1,2 @@
-- عرض طلبات الدفع والتحصيل من InstaPay في قسم على الشاشة الرئيسية حتى بعد قراءة التنبيه.
-- View InstaPay payment requests on the home screen after reading their alerts.
+- استرجاع طلبات InstaPay من قسم الطلبات المحذوفة، وتحسين تسجيل تأكيدات الدفع والرصيد من VF-Cash بالقروش.
+- Restore deleted InstaPay requests, recognize confirmed payments, and read VF-Cash balance messages including piastres.

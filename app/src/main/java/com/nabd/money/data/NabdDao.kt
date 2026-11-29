@@ -242,11 +242,14 @@ interface NabdDao {
     suspend fun deleteBudget(category: String)
 
     // ---------- تنبيهات الوكلاء ----------
-    @Query("SELECT * FROM insights ORDER BY timestamp DESC LIMIT 50")
+    @Query("SELECT * FROM insights WHERE archived = 0 ORDER BY timestamp DESC LIMIT 50")
     fun insights(): Flow<List<Insight>>
 
     @Query("SELECT * FROM insights WHERE agentId = 'instapay' AND dedupKey GLOB 'instapay_request|*' ORDER BY timestamp DESC, id DESC")
     fun instaPayRequests(): Flow<List<Insight>>
+
+    @Query("UPDATE insights SET archived = :archived, read = 1 WHERE id = :id AND agentId = 'instapay' AND dedupKey GLOB 'instapay_request|*'")
+    suspend fun archiveInstaPayRequest(id: Long, archived: Boolean)
 
     @Query("SELECT agentId, COUNT(*) AS cnt, MAX(timestamp) AS last FROM insights GROUP BY agentId")
     fun insightStats(): Flow<List<AgentStat>>

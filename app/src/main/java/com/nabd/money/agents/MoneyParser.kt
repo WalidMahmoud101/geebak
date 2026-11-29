@@ -63,7 +63,7 @@ object MoneyParser {
     private val promoBefore = Regex("""(لحد|لغايه|حتي|ليك|جالك|هيجيلك|كسبت|هتكسب|هدي[هة]|كاش باك)\s*[:\-]?\s*$""")
 
     private val balanceKw = Regex(
-        """(الحد المتاح|الحد الائتماني المتاح|حد الائتمان|available limit|avail\.?\s*limit|credit limit|الرصيد المتاح|الرصيد الحالي|الرصيد|رصيدك الحالي|رصيدك|رصيد|المتبقي|المتاح|avail(?:able)?\.?\s*bal(?:ance)?|balance|bal\b\.?)""",
+        """(رصيد حسابك في فودافون كاش الحالي|الحد المتاح|الحد الائتماني المتاح|حد الائتمان|available limit|avail\.?\s*limit|credit limit|الرصيد المتاح|الرصيد الحالي|الرصيد|رصيدك الحالي|رصيدك|رصيد|المتبقي|المتاح|avail(?:able)?\.?\s*bal(?:ance)?|balance|bal\b\.?)""",
         RegexOption.IGNORE_CASE
     )
     private val creditRx = Regex(

@@ -754,5 +754,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun markInsightsRead() = viewModelScope.launch(Dispatchers.IO) { dao.markInsightsRead() }
+    fun archiveInstaPayRequest(i: Insight, archived: Boolean) = viewModelScope.launch(Dispatchers.IO) {
+        dao.archiveInstaPayRequest(i.id, archived)
+    }
+
     fun dismissInsight(i: Insight) = viewModelScope.launch(Dispatchers.IO) { dao.deleteInsight(i) }
 }

@@ -13,8 +13,8 @@ android {
         applicationId = "com.nabd.money"
         minSdk = 26
         targetSdk = 35
-        versionCode = 54
-        versionName = "5.13"
+        versionCode = 55
+        versionName = "5.14"
         // مكتبة قراءة الفواتير native: موبايلات ARM بس، علشان حجم التطبيق
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
