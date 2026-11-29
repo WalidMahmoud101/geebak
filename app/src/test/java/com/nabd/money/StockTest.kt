@@ -354,7 +354,7 @@ class StockTest {
             db.version = 5
         }
         val room = Room.databaseBuilder(ctx, NabdDatabase::class.java, "mig5.db")
-            .addMigrations(NabdDatabase.MIGRATION_5_6, NabdDatabase.MIGRATION_6_7).allowMainThreadQueries().build()
+            .addMigrations(NabdDatabase.MIGRATION_5_6, NabdDatabase.MIGRATION_6_7, NabdDatabase.MIGRATION_7_8).allowMainThreadQueries().build()
         val d = room.dao()
         assertEquals(6000.0, d.budgetsOnce().single().monthlyLimit, 0.0)
         assertEquals("NBD-1", d.invoicesOnce().single().number)
