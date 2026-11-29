@@ -225,6 +225,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val thisMonthTxns = Dates.monthRange(YearMonth.now()).let { (from, to) -> dao.between(from, to).visible() }.state(emptyList())
 
     val insights = dao.insights().state(emptyList())
+    val instaPayRequests = dao.instaPayRequests().state(emptyList())
     val budgets = dao.budgets().map { list -> list.associate { it.category to it.monthlyLimit } }.state(emptyMap())
     val agentStats = dao.agentStats().map { it.associateBy(AgentStat::agentId) }.state(emptyMap())
     val insightStats = dao.insightStats().map { it.associateBy(AgentStat::agentId) }.state(emptyMap())

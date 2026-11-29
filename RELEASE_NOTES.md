@@ -1,2 +1,2 @@
-- تنبيهات لطلبات الدفع والتحصيل الواردة والصادرة من InstaPay. يضاف المبلغ للدخل عند تأكيد وصوله.
-- Geebak now alerts you to incoming and outgoing InstaPay payment requests and records income when receipt is confirmed.
+- عرض طلبات الدفع والتحصيل من InstaPay في قسم على الشاشة الرئيسية حتى بعد قراءة التنبيه.
+- View InstaPay payment requests on the home screen after reading their alerts.

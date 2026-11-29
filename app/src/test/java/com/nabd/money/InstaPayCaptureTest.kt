@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nabd.money.agents.RawMessage
 import com.nabd.money.data.Direction
 import com.nabd.money.data.TxnSource
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -33,6 +34,12 @@ class InstaPayCaptureTest {
         assertEquals(true, app.engine.captureInstaPayRequest(receivedRequest, notify = false))
         assertEquals(setOf("طلب تحصيل أرسلته عبر InstaPay", "طلب دفع وصلك عبر InstaPay"),
             app.db.dao().insightsOnce().map { it.title }.toSet())
+
+        val dao = app.db.dao()
+        dao.markInsightsRead()
+        val savedRequests = dao.instaPayRequests().first()
+        assertEquals(2, savedRequests.size)
+        assertEquals(true, savedRequests.all { it.read })
 
         val paid = sent.copy(text = "You have received 1000.00 EGP from sayed2289@instapay", timestamp = timestamp + 2)
         assertEquals(false, app.engine.captureInstaPayRequest(paid, notify = false))

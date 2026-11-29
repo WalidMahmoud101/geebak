@@ -245,6 +245,9 @@ interface NabdDao {
     @Query("SELECT * FROM insights ORDER BY timestamp DESC LIMIT 50")
     fun insights(): Flow<List<Insight>>
 
+    @Query("SELECT * FROM insights WHERE agentId = 'instapay' AND dedupKey GLOB 'instapay_request|*' ORDER BY timestamp DESC, id DESC")
+    fun instaPayRequests(): Flow<List<Insight>>
+
     @Query("SELECT agentId, COUNT(*) AS cnt, MAX(timestamp) AS last FROM insights GROUP BY agentId")
     fun insightStats(): Flow<List<AgentStat>>
 

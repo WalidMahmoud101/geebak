@@ -109,6 +109,7 @@ fun HomeScreen(
     val recent by vm.recent.collectAsStateWithLifecycle()
     val month by vm.thisMonthTxns.collectAsStateWithLifecycle()
     val insights by vm.insights.collectAsStateWithLifecycle()
+    val instaPayRequests by vm.instaPayRequests.collectAsStateWithLifecycle()
     val salary by vm.salary.collectAsStateWithLifecycle()
     val companyPending by vm.companyPending.collectAsStateWithLifecycle()
     val update by vm.update.collectAsStateWithLifecycle()
@@ -134,6 +135,8 @@ fun HomeScreen(
     val names = accounts.associate { it.id to it.name }
     // تنبيه تأخير المرتب ظاهر في خانة المرتب نفسها، فمانكررهوش
     val unread = insights.filter { !it.read && !(it.agentId == SalaryWatch.ID && (it.dedupKey.startsWith("salary_late") || it.dedupKey.startsWith("salary_soon"))) }
+
+    val unreadAlerts = unread.filterNot { it.dedupKey.startsWith("instapay_request|") }
 
     if (salaryDialog) {
         SalaryDialog(salary, onDismiss = { salaryDialog = false }) { payer, day, amount, exact -> vm.setSalary(payer, day, amount, exact); salaryDialog = false }
@@ -189,8 +192,17 @@ fun HomeScreen(
         // سعر الدهب بالجنيه (بيتحدث لوحده)
         item { GoldCard(gold, usdRateNow) { goldOpen = true } }
         if (!perms.allGranted) item { PermissionCard(perms) }
-        if (unread.isNotEmpty()) {
-            items(unread.take(2).size) { i -> InsightRow(unread[i]) { vm.dismissInsight(unread[i]) } }
+        if (unreadAlerts.isNotEmpty()) {
+            items(unreadAlerts.take(2).size) { i -> InsightRow(unreadAlerts[i]) { vm.dismissInsight(unreadAlerts[i]) } }
+        }
+        if (instaPayRequests.isNotEmpty()) {
+            item(key = "instapay-requests") {
+                Text("طلبات الدفع على InstaPay", style = MaterialTheme.typography.titleSmall)
+            }
+            items(instaPayRequests.size, key = { "instapay-request-${instaPayRequests[it].id}" }) { index ->
+                val request = instaPayRequests[index]
+                InsightRow(request, showDate = true) { vm.dismissInsight(request) }
+            }
         }
 
         item { SectionHeader("فلوسك في كل حساب", "الكل") { onNavigate(2) } }
@@ -532,7 +544,7 @@ private fun PermissionCard(perms: Perms) {
 }
 
 @Composable
-fun InsightRow(i: Insight, onDismiss: () -> Unit) {
+fun InsightRow(i: Insight, showDate: Boolean = false, onDismiss: () -> Unit) {
     val agent = AgentRegistry.byId(i.agentId)
     val c = when (i.severity) {
         2 -> NabdColors.Danger
@@ -546,6 +558,7 @@ fun InsightRow(i: Insight, onDismiss: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(i.title, style = MaterialTheme.typography.titleSmall)
                 Text(i.body, style = MaterialTheme.typography.bodySmall, color = NabdColors.TextDim)
+                if (showDate) Text(Dates.date(i.timestamp), style = MaterialTheme.typography.labelSmall, color = NabdColors.TextDim)
             }
             IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
                 Icon(Icons.Rounded.Close, "إخفاء", tint = NabdColors.TextFaint, modifier = Modifier.size(16.dp))
