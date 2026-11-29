@@ -2,10 +2,14 @@
 
 # جيبك · Geebak 💚
 
-**كل اللي في جيبك، لحظة بلحظة**
+[العربية](#arabic) · [English](#english)
+
+**كل اللي في جيبك، لحظة بلحظة · Everything in your pocket, moment by moment**
 
 تطبيق أندرويد بالعربي والإنجليزي لإدارة فلوسك: بيقرا رسايل البنك والمحافظ وإشعارات التطبيقات ويسجل كل حاجة لوحده،
 ويقولك فلوسك راحت فين، والشركة مديونالك بكام، وسعر الدهب والدولار النهاردة.
+
+An Arabic and English Android app that tracks money from bank SMS and app notifications, shows where it went, and keeps company expenses, household stock, and exchange rates in one place.
 
 [![النسخة](https://img.shields.io/github/v/release/WalidMahmoud101/geebak?label=%D8%A2%D8%AE%D8%B1%20%D9%86%D8%B3%D8%AE%D8%A9&color=0F9D75)](https://github.com/WalidMahmoud101/geebak/releases/latest)
 ![Android](https://img.shields.io/badge/Android-8%2B-3DDC84?logo=android&logoColor=white)
@@ -13,25 +17,35 @@
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF?logo=kotlin&logoColor=white)
 ![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material3-4285F4?logo=jetpackcompose&logoColor=white)
 
-[**⬇️ نزّل آخر نسخة**](https://github.com/WalidMahmoud101/geebak/releases/latest) · [**🌐 صفحة التطبيق**](https://walidmahmoud101.github.io/geebak/about.html)
+[**⬇️ نزّل آخر نسخة / Download**](https://github.com/WalidMahmoud101/geebak/releases/latest) · [**🌐 صفحة التطبيق / Website**](https://walidmahmoud101.github.io/geebak/about.html)
 
 </div>
 
 <div align="center">
-<img src="docs/screenshots/1_home_light.png" width="230" alt="الرئيسية">
-<img src="docs/screenshots/1_home_dark.png" width="230" alt="الرئيسية داكن">
-<img src="docs/screenshots/2_txns_light.png" width="230" alt="العمليات">
+<img src="docs/screenshots/1_home_light.png" width="230" alt="الرئيسية / Home">
+<img src="docs/screenshots/1_home_dark.png" width="230" alt="الرئيسية داكن / Dark home">
+<img src="docs/screenshots/2_txns_light.png" width="230" alt="العمليات / Transactions">
 </div>
 <div align="center">
-<img src="docs/screenshots/3_reports_light.png" width="230" alt="التقارير">
-<img src="docs/screenshots/4_accounts_light.png" width="230" alt="الحسابات">
-<img src="docs/screenshots/5_company_dark.png" width="230" alt="مصاريف الشركة">
-<img src="docs/screenshots/about_light.png" width="230" alt="عن جيبك">
+<img src="docs/screenshots/3_reports_light.png" width="230" alt="التقارير / Reports">
+<img src="docs/screenshots/4_accounts_light.png" width="230" alt="الحسابات / Accounts">
+<img src="docs/screenshots/5_company_dark.png" width="230" alt="مصاريف الشركة / Company expenses">
+<img src="docs/screenshots/about_light.png" width="230" alt="عن جيبك / About Geebak">
+</div>
+<div align="center">
+<img src="docs/screenshots/web/6_stock_light.webp" width="230" alt="المخزون / Inventory">
+<img src="docs/screenshots/web/7_shopping_light.webp" width="230" alt="قائمة الشراء / Shopping list">
+<img src="docs/screenshots/web/8_receipt_light.webp" width="230" alt="مراجعة الفاتورة / Receipt review">
+<img src="docs/screenshots/invoice.png" width="230" alt="فاتورة مصاريف الشركة / Company invoice">
 </div>
 
-> الصور من بيانات تجريبية، مش بيانات حقيقية.
+> الصور من بيانات تجريبية، مش بيانات حقيقية. / Screenshots use sample data, not real financial records.
 
 ---
+
+<a id="arabic"></a>
+
+## العربية
 
 ## المميزات
 
@@ -82,7 +96,7 @@
 
 ### 🎙️ سجّل بصوتك
 - اتكلم بالمصري: «صرفت خمسمية في كارفور للبيت امبارح»، «ضيف في بينانس 100 دولار»، «اتخصم 250 من الفيزا»، «اتبعتلي 300 على ترست والت».
-- بيفهم الأرقام بالكلام والوقت والغرض والحساب، وتراجع وتحفظ بلمسة أو «احفظ على طول».
+- بيفهم الأرقام بالكلام والوقت والغرض والحساب، وبيفهم جمل إنجليزية بسيطة كمان. تراجع وتحفظ بلمسة أو «احفظ على طول».
 
 ### 📊 تقارير وتحليل
 - كشف الداخل والخارج، حسب الغرض والتصنيف، وحركة كل حساب، ومقارنة بالفترة اللي قبلها.
@@ -116,7 +130,7 @@
 ## البناء من الكود
 ```bash
 ./gradlew assembleDebug        # APK للتجربة
-./gradlew testDebugUnitTest    # الاختبارات (90+ اختبار، بيشغل Robolectric)
+./gradlew testDebugUnitTest    # الاختبارات (160+ اختبار، بيشغل Robolectric)
 ./gradlew assembleRelease      # APK موقّع
 ```
 المتطلبات: JDK 17 وAndroid SDK 35.
@@ -148,5 +162,125 @@
 <div align="center">
 
 اتعمل بحب في مصر 🇪🇬 · [الإبلاغ عن مشكلة](https://github.com/WalidMahmoud101/geebak/issues)
+
+</div>
+
+---
+
+<a id="english"></a>
+
+## English
+
+Geebak is an Android money manager for Arabic and English. It reads bank and wallet SMS and supported app notifications, records transactions automatically, and helps you track balances, company reimbursements, household supplies, exchange rates, and gold prices. You can switch the interface language in **Settings → Language**; the choice is saved, and the layout changes between right-to-left and left-to-right.
+
+### English interface preview
+
+<div align="center">
+<img src="docs/screenshots/english/home.png" width="230" alt="Geebak home screen in English">
+</div>
+
+> The screenshot uses sample data. User-entered merchant names remain in the language in which they were saved. The gallery above shows more app screens in Arabic.
+
+### Automatic capture
+
+- Reads Arabic and English bank and wallet SMS, including Arabic numerals, to identify the amount, remaining balance, card, and merchant.
+- Reads notifications from supported apps that do not provide an API, including InstaPay, Binance, Trust Wallet, RedotPay, Kast, Google Pay, and Samsung Pay.
+- Captures new messages and notifications while the app is closed and checks again every six hours.
+- Ignores non-transaction messages such as one-time codes, card verification details, promotions, and mobile-plan messages.
+- Deduplicates transactions reported by both SMS and notification. Transfers between your own accounts do not count as income or spending.
+- Groups ordinary cards and bank accounts from the same bank; credit cards remain separate.
+
+### Money and accounts
+
+- See your total balance, totals by bank or wallet, and individual card balances.
+- Supports CIB, National Bank of Egypt, Banque Misr, QNB, other banks, InstaPay, Vodafone/Orange/e&/WE Cash, and Fawry.
+- Add balances manually for Binance, Trust Wallet, Visa, Mastercard, Meeza, Google Pay, Apple Pay, RedotPay, Kast, PayPal, Wise, Payoneer, or a custom account. Supported notifications can then be linked to those accounts.
+- Cash is a real account. Choose the paying account when adding a transaction.
+- Hide an account, exclude it and its transactions from totals, and restore it later.
+- Credit limits are shown separately and are not counted as your money.
+
+### Transactions and categories
+
+- Filter by preset periods, a single day or date range, purpose, category, account, source, amount, or text. Save filters for later.
+- Keep income and spending separate, with distinct views for home, work, car, outings, and personal spending.
+- Select multiple transactions to hide, restore, or move eligible expenses to company expenses.
+- Add your own categories and classification rules. A rule can use multiple message parts; `#` matches any number.
+- Apply new rules to both past and future transactions.
+
+### Company expenses and reimbursements
+
+- Track work purchases paid from your own pocket, including quantity, unit price, and outstanding amount.
+- Match a company transfer against pending expenses to settle reimbursements.
+- Track company money held in your account separately from personal income and compare it with expenses in the net balance.
+- Create a printable Geebak PDF invoice and an Excel `.xlsx` file with a formula-based total. Saved invoices have searchable numbers such as `GBK-day-001`.
+- Company expenses remain in their own section instead of mixing with personal transactions.
+
+### Household inventory and shopping
+
+- Start with household sections for kitchen supplies, food, meat and poultry, cleaning, bathroom items, and more; add your own sections.
+- Mark an item as finished to build a shopping list automatically, using its last known price.
+- Scan Arabic or English receipts on the phone without an internet connection. Review and correct items and prices before saving; Geebak checks whether the sum matches the receipt.
+- Compare a new price with the last purchase. Different sizes stay separate, such as one-litre and two-litre oil.
+
+### Salary, currencies, gold, and voice
+
+- Enter your employer once to recognise salary transfers. Geebak learns the usual payday, warns before it, and shows when payment is late. Set a minimum or exact salary amount if needed.
+- Sync USD, EUR, GBP, SAR, and AED rates, convert currencies, or enter a rate manually. Tap your total balance to switch its display between EGP and USD.
+- See Egyptian-pound gold estimates for 24K, 21K, 18K, and 14K, the gold pound and ounce, a recent price chart, and a weight calculator.
+- Add transactions by voice in Egyptian Arabic or with basic English phrases, then review and save them or enable automatic saving.
+
+### Reports, backup, and updates
+
+- Review cash flow, spending by purpose and category, account activity, and comparisons with the previous period.
+- Analysis agents cover salary, categorisation, low balances, subscriptions, budgets, and unusual spending.
+- Back up to a location on your phone or Google Drive, share the backup, schedule daily backups, and preview data before restoring.
+- Start a new period, clear transactions, or reset all data, with a backup and undo option.
+- Receive signed updates from GitHub without erasing app data. The **About Geebak** screen shows your own stats, features, privacy details, version, updates, and source links.
+- Choose Arabic or English, light or dark appearance, or follow the system theme.
+
+### Privacy
+
+- **Financial data stays on your phone.** There is no account, server-side financial store, or tracking.
+- Receipt images are read locally with Tesseract. A temporary camera capture is deleted after reading; a gallery image remains in your gallery and is not copied into the app. No receipt image or extracted text is uploaded.
+- Internet access is used for GitHub updates, public Geebak messages, exchange rates, and gold prices. Financial records are not sent with those requests.
+- Permissions cover SMS, optional notification access for automatic capture, and app notifications.
+- Backups are JSON files stored wherever you choose.
+
+### Install
+
+1. Download `nabd.apk` from the [latest GitHub release](https://github.com/WalidMahmoud101/geebak/releases/latest) and allow installation from that source.
+2. Open Geebak, grant SMS access, and enable notification access if you want automatic notification capture.
+3. Future versions appear in the app as a **Download and install** update card.
+
+Geebak uses SMS access and is not distributed through Google Play in this form. Updates use the same signing key, so installing a new version over the old one keeps your data. Apple Pay does not send Android notifications; enter those transactions manually or by voice.
+
+### Build from source
+
+```bash
+./gradlew assembleDebug       # Debug APK
+./gradlew testDebugUnitTest   # 160+ tests, including Robolectric
+./gradlew assembleRelease     # Signed release APK
+```
+
+Requires JDK 17 and Android SDK 35. To publish a new release, increase `versionCode` and `versionName` in `app/build.gradle.kts`, update `RELEASE_NOTES.md`, then run `./release.sh`.
+
+| Path | Purpose |
+|---|---|
+| `agents/` | Message parsing, transaction matching, classification, voice input, and analysis agents |
+| `ingest/` | SMS and notification capture, inbox scan, and periodic checks |
+| `data/` | Room database, settings, filters, backups, and financial summaries |
+| `util/` | Currencies, gold, invoices, OCR, update handling, and exports |
+| `ui/` | Jetpack Compose interface |
+| `ui/i18n/` and `assets/ui_en.json` | English display translations; saved financial data is unchanged |
+
+**Stack:** Kotlin · Jetpack Compose (Material 3) · Room · WorkManager · Tesseract · Robolectric.
+
+### License
+
+[MIT](LICENSE) © 2026 Walid Elsayed. You may use, modify, and redistribute the source while keeping the copyright notice. The software is provided as-is; you are responsible for your financial records and decisions. See [third-party licenses](THIRD_PARTY_LICENSES.md), the [IBM Plex Sans Arabic font license](LICENSES/OFL-IBM-Plex-Sans-Arabic.txt), or **Settings → About Geebak → Licenses** in the app.
+
+<div align="center">
+
+Made with care in Egypt 🇪🇬 · [Report an issue](https://github.com/WalidMahmoud101/geebak/issues)
 
 </div>
