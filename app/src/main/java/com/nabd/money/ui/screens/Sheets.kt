@@ -786,6 +786,7 @@ fun SettingsDialog(vm: AppViewModel, onDismiss: () -> Unit) {
     var notify by remember { mutableStateOf(s.notifyCaptures) }
     val toneContext = androidx.compose.ui.platform.LocalContext.current
     val sounds = com.nabd.money.util.Notifier
+    var tonesExpanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var tone by remember { mutableStateOf(sounds.tone(toneContext)) }
     var level by remember { mutableStateOf(sounds.volume(toneContext)) }
     var vibration by remember { mutableStateOf(sounds.vibrate(toneContext)) }
@@ -855,38 +856,47 @@ fun SettingsDialog(vm: AppViewModel, onDismiss: () -> Unit) {
                     Text("إشعار مع كل عملية ملتقطة", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     Switch(checked = notify, onCheckedChange = { notify = it })
                 }
-                Text("نغمة تنبيهات جيبك", style = MaterialTheme.typography.titleSmall)
-                sounds.tones.forEach { (key, label) ->
-                    TextButton(onClick = {
-                        preview?.stop()
-                        tone = key
-                        preview = sounds.toneUri(toneContext, key, level)?.let {
-                            android.media.RingtoneManager.getRingtone(toneContext, it)
-                        }
-                        preview?.play()
-                    }) {
-                        Text(if (tone == key) "✓" else "○")
-                        Text(label)
+                HorizontalDivider(color = NabdColors.Stroke)
+                TextButton(onClick = { tonesExpanded = !tonesExpanded }, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("نغمة تنبيهات جيبك", style = MaterialTheme.typography.titleSmall)
+                        Text(sounds.tones.getValue(tone), style = MaterialTheme.typography.bodySmall, color = NabdColors.TextDim)
                     }
+                    Text(if (tonesExpanded) "إخفاء" else "تعديل")
                 }
-                if (tone.startsWith("geebak_")) {
-                    Text("مستوى صوت النغمة")
-                    Row {
-                        listOf(25, 60, 100).forEach { percent ->
-                            TextButton(onClick = {
-                                level = percent
-                                preview?.stop()
-                                preview = sounds.toneUri(toneContext, tone, level)?.let {
-                                    android.media.RingtoneManager.getRingtone(toneContext, it)
-                                }
-                                preview?.play()
-                            }) { Text(if (level == percent) "✓ $percent%" else "$percent%") }
+                if (tonesExpanded) {
+                    sounds.tones.forEach { (key, label) ->
+                        TextButton(onClick = {
+                            preview?.stop()
+                            tone = key
+                            preview = sounds.toneUri(toneContext, key, level)?.let {
+                                android.media.RingtoneManager.getRingtone(toneContext, it)
+                            }
+                            preview?.play()
+                        }) {
+                            Text(if (tone == key) "✓" else "○")
+                            Text(label)
                         }
                     }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("اهتزاز مع التنبيه", modifier = Modifier.weight(1f))
-                    Switch(checked = vibration, onCheckedChange = { vibration = it })
+                    if (tone.startsWith("geebak_")) {
+                        Text("مستوى صوت النغمة")
+                        Row {
+                            listOf(25, 60, 100).forEach { percent ->
+                                TextButton(onClick = {
+                                    level = percent
+                                    preview?.stop()
+                                    preview = sounds.toneUri(toneContext, tone, level)?.let {
+                                        android.media.RingtoneManager.getRingtone(toneContext, it)
+                                    }
+                                    preview?.play()
+                                }) { Text(if (level == percent) "✓ $percent%" else "$percent%") }
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("اهتزاز مع التنبيه", modifier = Modifier.weight(1f))
+                        Switch(checked = vibration, onCheckedChange = { vibration = it })
+                    }
                 }
                 Text(
                     "بياناتك المالية على الموبايل بس. النت بيستخدم للتحديثات ورسايل جيبك والأسعار، من غير بيانات مالية.",

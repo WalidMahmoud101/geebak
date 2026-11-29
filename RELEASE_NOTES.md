@@ -1,2 +1,2 @@
-- نغمة شخرة تجريبية بثلاثة مستويات صوت، مع اختيار الاهتزاز بشكل مستقل.
-- Try the optional Snore tone at three volumes with independent vibration.
+- قائمة نغمات قابلة للفتح والإغلاق ونغمة شخرة تجريبية بثلاثة مستويات صوت، مع اختيار الاهتزاز بشكل مستقل.
+- Expand the sound settings to try the optional Snore tone at three volumes with independent vibration.
