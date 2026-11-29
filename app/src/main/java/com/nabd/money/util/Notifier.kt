@@ -26,27 +26,35 @@ object Notifier {
 
     val tones = mapOf("default" to "صوت النظام الحالي", "geebak_bell" to "جرس جيبك", "geebak_drop" to "قطرة", "geebak_spark" to "لمعة", "silent" to "صامت")
     fun tone(ctx: Context) = ctx.getSharedPreferences("nabd", Context.MODE_PRIVATE).getString("notification_tone", "default")?.takeIf { it in tones } ?: "default"
-    fun saveTone(ctx: Context, value: String) {
-        if (value in tones) ctx.getSharedPreferences("nabd", Context.MODE_PRIVATE).edit().putString("notification_tone", value).apply()
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("nabd", Context.MODE_PRIVATE)
+    fun volume(ctx: Context) = prefs(ctx).getInt("tone_volume", 100)
+    fun vibrate(ctx: Context) = prefs(ctx).getBoolean("tone_vibrate", false)
+    fun saveTone(ctx: Context, value: String, volume: Int, vibrate: Boolean) {
+        if (value in tones && volume in listOf(25, 60, 100)) prefs(ctx).edit()
+            .putString("notification_tone", value).putInt("tone_volume", volume)
+            .putBoolean("tone_vibrate", vibrate).apply()
     }
 
-    fun toneUri(ctx: Context, value: String): android.net.Uri? = when (value) {
+    fun toneUri(ctx: Context, value: String, volume: Int): android.net.Uri? = when (value) {
         "default" -> android.provider.Settings.System.DEFAULT_NOTIFICATION_URI
         "silent" -> null
-        else -> android.net.Uri.parse("android.resource://${ctx.packageName}/raw/$value")
+        else -> android.net.Uri.parse("android.resource://${ctx.packageName}/raw/$value${if (volume == 100) "" else "_$volume"}")
     }
 
     private fun selectedChannel(ctx: Context, base: String): String {
         val value = tone(ctx)
-        if (value == "default") return base
+        val vibration = vibrate(ctx)
+        val level = if (value.startsWith("geebak_")) volume(ctx) else 100
+        if (value == "default" && !vibration && !prefs(ctx).contains("tone_vibrate")) return base
         val manager = ctx.getSystemService(NotificationManager::class.java)
-        val id = "${base}_$value"
+        val id = "${base}_${value}_${level}_$vibration"
         if (manager.getNotificationChannel(id) == null) {
             val name = if (base == CH_CAPTURE) "العمليات الملتقطة" else "تنبيهات الوكلاء"
             val importance = if (base == CH_CAPTURE) NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_HIGH
             val channel = NotificationChannel(id, "$name • ${tones[value]}", importance)
             val audio = android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).build()
-            channel.setSound(toneUri(ctx, value), audio)
+            channel.enableVibration(vibration)
+            channel.setSound(toneUri(ctx, value, level), audio)
             manager.createNotificationChannel(channel)
         }
         return id

@@ -787,6 +787,8 @@ fun SettingsDialog(vm: AppViewModel, onDismiss: () -> Unit) {
     val toneContext = androidx.compose.ui.platform.LocalContext.current
     val sounds = com.nabd.money.util.Notifier
     var tone by remember { mutableStateOf(sounds.tone(toneContext)) }
+    var level by remember { mutableStateOf(sounds.volume(toneContext)) }
+    var vibration by remember { mutableStateOf(sounds.vibrate(toneContext)) }
     var preview by remember { mutableStateOf<android.media.Ringtone?>(null) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { preview?.stop() } }
     AlertDialog(
@@ -858,7 +860,7 @@ fun SettingsDialog(vm: AppViewModel, onDismiss: () -> Unit) {
                     TextButton(onClick = {
                         preview?.stop()
                         tone = key
-                        preview = sounds.toneUri(toneContext, key)?.let {
+                        preview = sounds.toneUri(toneContext, key, level)?.let {
                             android.media.RingtoneManager.getRingtone(toneContext, it)
                         }
                         preview?.play()
@@ -866,6 +868,25 @@ fun SettingsDialog(vm: AppViewModel, onDismiss: () -> Unit) {
                         Text(if (tone == key) "✓" else "○")
                         Text(label)
                     }
+                }
+                if (tone.startsWith("geebak_")) {
+                    Text("مستوى صوت النغمة")
+                    Row {
+                        listOf(25, 60, 100).forEach { percent ->
+                            TextButton(onClick = {
+                                level = percent
+                                preview?.stop()
+                                preview = sounds.toneUri(toneContext, tone, level)?.let {
+                                    android.media.RingtoneManager.getRingtone(toneContext, it)
+                                }
+                                preview?.play()
+                            }) { Text(if (level == percent) "✓ $percent%" else "$percent%") }
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("اهتزاز مع التنبيه", modifier = Modifier.weight(1f))
+                    Switch(checked = vibration, onCheckedChange = { vibration = it })
                 }
                 Text(
                     "بياناتك المالية على الموبايل بس. النت بيستخدم للتحديثات ورسايل جيبك والأسعار، من غير بيانات مالية.",
@@ -877,7 +898,7 @@ fun SettingsDialog(vm: AppViewModel, onDismiss: () -> Unit) {
             TextButton(onClick = {
                 Money.parseInput(low)?.let { s.lowBalance = it }
                 Money.parseInput(large)?.let { s.largeSpend = it }
-                sounds.saveTone(toneContext, tone)
+                sounds.saveTone(toneContext, tone, level, vibration)
                 s.notifyCaptures = notify
                 onDismiss()
             }) { Text("حفظ") }

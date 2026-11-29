@@ -1,2 +1,2 @@
-- تحسين فحص التحديثات والتحقق من صفحة الإصدار قبل عرض «عندك آخر نسخة»، مع إمكانية إيقاف الفحص.
-- Verify the latest release before reporting that Geebak is up to date. Update checks can now be stopped.
+- اختار مستوى صوت نغمة جيبك وشغّل الاهتزاز أو اقفله بشكل مستقل.
+- Choose a Geebak tone volume and toggle vibration independently.
