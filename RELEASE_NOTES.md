@@ -1,2 +1,2 @@
-- اختار مستوى صوت نغمة جيبك وشغّل الاهتزاز أو اقفله بشكل مستقل.
-- Choose a Geebak tone volume and toggle vibration independently.
+- نغمة شخرة تجريبية بثلاثة مستويات صوت، مع اختيار الاهتزاز بشكل مستقل.
+- Try the optional Snore tone at three volumes with independent vibration.

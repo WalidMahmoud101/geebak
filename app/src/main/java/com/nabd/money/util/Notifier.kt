@@ -24,7 +24,7 @@ object Notifier {
     private const val CH_CAPTURE = "captures"
     private const val CH_ALERTS = "alerts"
 
-    val tones = mapOf("default" to "صوت النظام الحالي", "geebak_bell" to "جرس جيبك", "geebak_drop" to "قطرة", "geebak_spark" to "لمعة", "silent" to "صامت")
+    val tones = mapOf("default" to "صوت النظام الحالي", "geebak_bell" to "جرس جيبك", "geebak_drop" to "قطرة", "geebak_spark" to "لمعة", "geebak_snore" to "شخرة (تجريبية)", "silent" to "صامت")
     fun tone(ctx: Context) = ctx.getSharedPreferences("nabd", Context.MODE_PRIVATE).getString("notification_tone", "default")?.takeIf { it in tones } ?: "default"
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("nabd", Context.MODE_PRIVATE)
     fun volume(ctx: Context) = prefs(ctx).getInt("tone_volume", 100)
