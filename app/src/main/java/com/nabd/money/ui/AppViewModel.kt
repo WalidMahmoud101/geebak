@@ -139,6 +139,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         news.value?.let { settings.dismissedNews = it.id }
         news.value = null
     }
+    private var updateCheck: kotlinx.coroutines.Job? = null
     private var updateDownload: kotlinx.coroutines.Job? = null
     /** نتيجة "اتحقق" وقت التنزيل، علشان التنزيل نفسه مايقفش */
     val updateNote = MutableStateFlow<String?>(null)
@@ -146,7 +147,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** زرار التحديث في أي مكان: بيعمل الخطوة اللي عليها الدور */
     fun updateAction() {
         when (val u = update.value) {
-            is UpdateState.Checking -> Unit
+            is UpdateState.Checking -> {
+                updateCheck?.cancel()
+                update.value = UpdateState.Idle
+            }
             is UpdateState.Available -> downloadAndInstall(u.release)
             is UpdateState.Downloading -> stopUpdate()
             is UpdateState.Ready -> Updater.install(getApplication(), u.file)
@@ -182,7 +186,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun checkForUpdate(manual: Boolean = false) {
         if (update.value is UpdateState.Checking || update.value is UpdateState.Downloading) return
-        viewModelScope.launch {
+        updateCheck = viewModelScope.launch {
             updateNote.value = null
             update.value = UpdateState.Checking
             val app = getApplication<Application>()

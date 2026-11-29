@@ -40,7 +40,7 @@ fun UpdateState.status(): String = when (this) {
 
 /** الزرار لازم يعمل حاجة في كل حالة. null وهو بيدور، لأن مفيش حاجة تتعمل */
 fun UpdateState.action(): String? = when (this) {
-    is UpdateState.Checking -> null
+    is UpdateState.Checking -> "وقّف"
     is UpdateState.Available -> "نزّل وثبّت"
     is UpdateState.Downloading -> "وقّف"
     is UpdateState.Ready -> "ثبّت"
@@ -57,7 +57,7 @@ fun UpdateState.showsRecheck(): Boolean = this !is UpdateState.Checking && actio
  */
 object Updater {
     /** اسم الريبو هيتغير لـ geebak. بنجرب الاتنين علشان التحديث مايقفش قبل التغيير ولا بعده */
-    val REPOS = listOf("WalidMahmoud101/geebak", "WalidMahmoud101/nabd")
+    private const val REPO = "WalidMahmoud101/geebak"
 
     data class Release(
         val versionCode: Int,
@@ -80,18 +80,18 @@ object Updater {
      * بيجرب صفحة النسخة الأخيرة العادية اللي مالهاش حد طلبات، وبعدها بنزل الملف من رابطه المباشر.
      */
     suspend fun check(): Check = withContext(Dispatchers.IO) {
-        var why: String? = null
-        for (attempt in 1..2) {
-            for (repo in REPOS) {
-                val viaApi = runCatching { fromApi(repo) }
-                viaApi.getOrNull()?.let { return@withContext Check(it, null) }
-                why = viaApi.exceptionOrNull()?.let(::explain) ?: "رد غير متوقع من السيرفر"
-                val viaPage = runCatching { fromReleasePage(repo) }
-                viaPage.getOrNull()?.let { return@withContext Check(it, null) }
-                why = viaPage.exceptionOrNull()?.let(::explain) ?: why
-            }
+        val api = runCatching { fromApi(REPO) }
+        val release = api.getOrNull()
+        if (release != null && release.versionCode > com.nabd.money.BuildConfig.VERSION_CODE) {
+            return@withContext Check(release, null)
         }
-        Check(null, why)
+        val page = runCatching { fromReleasePage(REPO) }
+        val verified = page.getOrNull()
+        if (verified == null) {
+            Check(null, (page.exceptionOrNull() ?: api.exceptionOrNull())?.let(::explain))
+        } else {
+            Check(listOfNotNull(release, verified).maxBy { it.versionCode }, null)
+        }
     }
 
     private class HttpFail(val code: Int) : Exception("HTTP $code")
@@ -99,14 +99,16 @@ object Updater {
     private fun open(url: String, redirects: Boolean = true): HttpURLConnection {
         val c = URL(url).openConnection() as HttpURLConnection
         c.instanceFollowRedirects = redirects
-        c.connectTimeout = 15_000
-        c.readTimeout = 20_000
+        c.useCaches = false
+        c.setRequestProperty("Cache-Control", "no-cache")
+        c.connectTimeout = 6_000
+        c.readTimeout = 8_000
         c.setRequestProperty("User-Agent", "Nabd/${com.nabd.money.BuildConfig.VERSION_NAME} (Android)")
         return c
     }
 
     private fun fromApi(repo: String): Release? {
-        val c = open("https://api.github.com/repos/$repo/releases/latest")
+        val c = open("https://api.github.com/repos/$repo/releases/latest?check=${System.currentTimeMillis()}")
         c.setRequestProperty("Accept", "application/vnd.github+json")
         if (c.responseCode != 200) throw HttpFail(c.responseCode)
         val o = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
@@ -125,14 +127,14 @@ object Updater {
 
     /** من غير API: github.com/.../releases/latest بيحوّل لصفحة آخر نسخة (v17)، ومنها نعرف رقم النسخة ورابط الملف */
     private fun fromReleasePage(repo: String): Release? {
-        var url = "https://github.com/$repo/releases/latest"
+        var url = "https://github.com/$repo/releases/latest?check=${System.currentTimeMillis()}"
         // بعد تغيير اسم الريبو، GitHub بيحوّل للاسم الجديد الأول، وبعدها لصفحة النسخة
         repeat(3) {
             val c = open(url, redirects = false)
             c.requestMethod = "HEAD"
             if (c.responseCode !in 300..399) throw HttpFail(c.responseCode)
             val location = c.getHeaderField("Location") ?: return null
-            releaseFromLocation(location)?.let { return it }
+            releaseFromLocation(URL(URL(url), location).toString())?.let { return it }
             url = URL(URL(url), location).toString()
         }
         return null
@@ -141,7 +143,7 @@ object Updater {
     fun releaseFromLocation(location: String?): Release? {
         val tag = location?.substringAfter("/releases/tag/", "")?.substringBefore('?')?.trim('/').orEmpty()
         val code = tag.filter { it.isDigit() }.toIntOrNull() ?: return null
-        val repo = location?.substringAfter("github.com/", "")?.substringBefore("/releases/")?.takeIf { it.isNotEmpty() } ?: REPOS.last()
+        val repo = location?.substringAfter("github.com/", "")?.substringBefore("/releases/")?.takeIf { it.isNotEmpty() } ?: REPO
         return Release(
             versionCode = code,
             name = "جيبك (النسخة $code)",

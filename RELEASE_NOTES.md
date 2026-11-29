@@ -1,2 +1,2 @@
-- اختار نغمة جيبك من الإعدادات أو فعّل الوضع الصامت للتنبيهات.
-- Preview three Geebak notification sounds in Settings or choose Silent.
+- تحسين فحص التحديثات والتحقق من صفحة الإصدار قبل عرض «عندك آخر نسخة»، مع إمكانية إيقاف الفحص.
+- Verify the latest release before reporting that Geebak is up to date. Update checks can now be stopped.

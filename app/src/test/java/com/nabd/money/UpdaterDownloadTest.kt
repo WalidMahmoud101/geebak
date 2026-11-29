@@ -109,7 +109,7 @@ class UpdaterDownloadTest {
         assertEquals("اتحقق", UpdateState.Idle.action())
         assertEquals("اتحقق", UpdateState.UpToDate.action())
         assertEquals("اتحقق", UpdateState.Error("x").action())
-        assertNull(UpdateState.Checking.action())
+        assertEquals("وقّف", UpdateState.Checking.action())
         assertEquals("نزّل وثبّت", UpdateState.Available(r).action())
         assertEquals("وقّف", UpdateState.Downloading(r, 0.4f).action())
         assertEquals("ثبّت", UpdateState.Ready(r, File("x")).action())
