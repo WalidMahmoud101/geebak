@@ -332,7 +332,7 @@ class AgentEngine(
                 if (t.source == TxnSource.NOTIFICATION) continue
                 dao.deleteTxn(t); removed++; continue
             }
-            var u = t.copy(balanceAfter = p.balance ?: t.balanceAfter)
+            var u = if (t.source == TxnSource.NOTIFICATION) t.copy(balanceAfter = p.balance ?: t.balanceAfter) else t
             if (abs(p.amount - t.amount) > 0.001 && p.currency.equals(t.currency, ignoreCase = true)) u = u.copy(amount = p.amount)
             if (p.direction != t.direction && !t.excluded) u = u.copy(direction = p.direction)
             if (t.merchant.isNullOrBlank() || garbageMerchant.containsMatchIn(t.merchant)) {
@@ -369,7 +369,7 @@ class AgentEngine(
         for (t in dao.allTxnsOnce()) {
             val id = t.accountId ?: continue
             val balance = t.balanceAfter ?: continue
-            if (t.source == TxnSource.MANUAL || t.timestamp < settings.ignoreBefore) continue
+            if (t.source != TxnSource.NOTIFICATION || t.timestamp < settings.ignoreBefore) continue
             val account = dao.account(id) ?: continue
             if (account.isCredit || !t.currency.equals(account.currency, ignoreCase = true)) continue
             val old = base[id]

@@ -349,7 +349,9 @@ class StockTest {
         SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
             db.execSQL("DROP TABLE stock_items")
             db.execSQL("DROP TABLE stock_prices")
-            db.execSQL("ALTER TABLE insights DROP COLUMN archived")
+            db.execSQL("DROP TABLE insights")
+            db.execSQL("CREATE TABLE `insights` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `agentId` TEXT NOT NULL, `title` TEXT NOT NULL, `body` TEXT NOT NULL, `severity` INTEGER NOT NULL, `timestamp` INTEGER NOT NULL, `dedupKey` TEXT NOT NULL, `read` INTEGER NOT NULL)")
+            db.execSQL("CREATE UNIQUE INDEX `index_insights_dedupKey` ON `insights` (`dedupKey`)")
             db.execSQL("INSERT INTO budgets VALUES ('HOME', 6000.0)")
             db.execSQL("INSERT INTO invoices (number, createdAt, company, employee, scope, total, itemCount, itemsJson) VALUES ('NBD-1', 1, 'ACME', 'x', 'y', 10.0, 1, '[]')")
             db.version = 5
