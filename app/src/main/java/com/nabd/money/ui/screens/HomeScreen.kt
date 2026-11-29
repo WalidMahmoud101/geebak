@@ -13,9 +13,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
@@ -40,6 +43,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import com.nabd.money.ui.i18n.Text
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -112,6 +116,46 @@ fun HomeScreen(
     val instaPayRequests by vm.instaPayRequests.collectAsStateWithLifecycle()
     var showArchivedRequests by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val visibleRequests = instaPayRequests.filter { it.archived == showArchivedRequests }
+    var deleteRequestId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Long?>(null) }
+    var showAlerts by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    deleteRequestId?.let { id ->
+        AlertDialog(
+            onDismissRequest = { deleteRequestId = null },
+            title = { Text("حذف الطلب نهائيًا؟") },
+            text = { Text("بعد الحذف النهائي، الطلب مش هيبقى متاح للاسترجاع.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.deleteArchivedInstaPayRequest(id)
+                    deleteRequestId = null
+                }) { Text("حذف نهائي", color = NabdColors.Danger) }
+            },
+            dismissButton = { TextButton(onClick = { deleteRequestId = null }) { Text("إلغاء") } },
+        )
+    }
+    if (showAlerts) {
+        AlertDialog(
+            onDismissRequest = { showAlerts = false },
+            title = { Text("سجل التنبيهات") },
+            text = {
+                if (insights.isEmpty()) {
+                    Text("مفيش تنبيهات محفوظة")
+                } else {
+                    Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        insights.forEach { alert ->
+                            Column {
+                                Text(alert.title, style = MaterialTheme.typography.titleSmall)
+                                Text(alert.body, style = MaterialTheme.typography.bodySmall)
+                                Text(Dates.date(alert.timestamp), style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showAlerts = false }) { Text("إغلاق") } },
+            dismissButton = { TextButton(onClick = { showAlerts = false; onNavigate(1) }) { Text("العمليات") } },
+        )
+    }
+
     val salary by vm.salary.collectAsStateWithLifecycle()
     val companyPending by vm.companyPending.collectAsStateWithLifecycle()
     val update by vm.update.collectAsStateWithLifecycle()
@@ -151,7 +195,7 @@ fun HomeScreen(
                 unread = unread.size,
                 onAgents = { onNavigate(3) },
                 onSettings = { settingsOpen = true },
-                onBell = { vm.markInsightsRead() },
+                onBell = { showAlerts = true; vm.markInsightsRead() },
                 onAbout = { aboutOpen = true }
             )
         }
@@ -208,8 +252,15 @@ fun HomeScreen(
             }
             items(visibleRequests.size, key = { "instapay-request-${visibleRequests[it].id}" }) { index ->
                 val request = visibleRequests[index]
-                InsightRow(request, showDate = true, restore = request.archived) {
-                    vm.archiveInstaPayRequest(request, !request.archived)
+                Column {
+                    InsightRow(request, showDate = true, restore = request.archived) {
+                        vm.archiveInstaPayRequest(request, !request.archived)
+                    }
+                    if (request.archived) {
+                        TextButton(onClick = { deleteRequestId = request.id }, modifier = Modifier.align(Alignment.End)) {
+                            Text("حذف نهائي", color = NabdColors.Danger)
+                        }
+                    }
                 }
             }
         }

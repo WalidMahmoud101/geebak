@@ -46,6 +46,12 @@ class InstaPayCaptureTest {
         assertEquals(true, dao.instaPayRequests().first().first { it.id == request.id }.archived)
         dao.archiveInstaPayRequest(request.id, false)
         assertEquals(false, dao.instaPayRequests().first().first { it.id == request.id }.archived)
+        val incomingRequest = savedRequests.single { it.title == "طلب دفع وصلك عبر InstaPay" }
+        dao.archiveInstaPayRequest(incomingRequest.id, true)
+        dao.deleteArchivedInstaPayRequest(incomingRequest.id)
+        assertEquals(true, app.engine.captureInstaPayRequest(receivedRequest, notify = false))
+        assertEquals(false, dao.instaPayRequests().first().any { it.id == incomingRequest.id })
+        assertEquals("", dao.insightsOnce().single { it.id == incomingRequest.id }.body)
 
         val paid = sent.copy(text = "You have received 1000.00 EGP from sayed2289@instapay", timestamp = timestamp + 2)
         assertEquals(false, app.engine.captureInstaPayRequest(paid, notify = false))

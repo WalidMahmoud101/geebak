@@ -1,4 +1,2 @@
-- استرجاع طلبات InstaPay من قسم الطلبات المحذوفة، وتحسين تسجيل تأكيدات الدفع والرصيد من VF-Cash بالقروش.
-- Restore deleted InstaPay requests, recognize confirmed payments, and read VF-Cash balance messages including piastres.
-- زر مراجعة الرسائل يعيد فحص الرسائل وإشعارات التطبيقات النشطة بالقراءة الجديدة، ويعيد حساب الأرصدة.
-- Message review now also checks active app notifications and recalculates balances.
+- حذف طلبات InstaPay المحذوفة نهائيًا، وعرض التنبيهات المحفوظة من علامة الجرس.
+- Permanently delete archived InstaPay requests and open notification history from the bell.

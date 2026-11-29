@@ -1,4 +1,9 @@
 {
+  "مفيش تنبيهات محفوظة": "No saved notifications",
+  "سجل التنبيهات": "Notification history",
+  "حذف نهائي": "Delete permanently",
+  "بعد الحذف النهائي، الطلب مش هيبقى متاح للاسترجاع.": "You cannot restore this request after permanent deletion.",
+  "حذف الطلب نهائيًا؟": "Permanently delete this request?",
   "\nالباقي: $rest": "The rest: ZXQ0XZ",
   "\nالتقطها: $agent": "Taken by: ZXQ0XZ",
   "\nده رقم كبير، اتأكد إن الاسم مميز": "This is a big number, make sure the name is unique",

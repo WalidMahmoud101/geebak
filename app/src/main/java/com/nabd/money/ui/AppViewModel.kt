@@ -758,5 +758,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         dao.archiveInstaPayRequest(i.id, archived)
     }
 
+    fun deleteArchivedInstaPayRequest(id: Long) = viewModelScope.launch(Dispatchers.IO) {
+        dao.deleteArchivedInstaPayRequest(id)
+    }
+
     fun dismissInsight(i: Insight) = viewModelScope.launch(Dispatchers.IO) { dao.deleteInsight(i) }
 }

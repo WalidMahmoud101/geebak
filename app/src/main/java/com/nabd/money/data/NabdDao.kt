@@ -245,13 +245,17 @@ interface NabdDao {
     @Query("SELECT * FROM insights WHERE archived = 0 ORDER BY timestamp DESC LIMIT 50")
     fun insights(): Flow<List<Insight>>
 
-    @Query("SELECT * FROM insights WHERE agentId = 'instapay' AND dedupKey GLOB 'instapay_request|*' ORDER BY timestamp DESC, id DESC")
+    @Query("SELECT * FROM insights WHERE agentId = 'instapay' AND dedupKey GLOB 'instapay_request|*' AND title != '' ORDER BY timestamp DESC, id DESC")
     fun instaPayRequests(): Flow<List<Insight>>
 
-    @Query("UPDATE insights SET archived = :archived, read = 1 WHERE id = :id AND agentId = 'instapay' AND dedupKey GLOB 'instapay_request|*'")
+    @Query("UPDATE insights SET archived = :archived, read = 1 WHERE id = :id AND agentId = 'instapay' AND dedupKey GLOB 'instapay_request|*' AND title != ''")
     suspend fun archiveInstaPayRequest(id: Long, archived: Boolean)
 
-    @Query("SELECT agentId, COUNT(*) AS cnt, MAX(timestamp) AS last FROM insights GROUP BY agentId")
+    // Drop the content while keeping the dedup key so replay cannot recreate a deleted request.
+    @Query("UPDATE insights SET title = '', body = '' WHERE id = :id AND archived = 1 AND agentId = 'instapay' AND dedupKey GLOB 'instapay_request|*'")
+    suspend fun deleteArchivedInstaPayRequest(id: Long)
+
+    @Query("SELECT agentId, COUNT(*) AS cnt, MAX(timestamp) AS last FROM insights WHERE title != '' GROUP BY agentId")
     fun insightStats(): Flow<List<AgentStat>>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
