@@ -1,2 +1,2 @@
-- حذف طلبات InstaPay المحذوفة نهائيًا، وعرض التنبيهات المحفوظة من علامة الجرس.
-- Permanently delete archived InstaPay requests and open notification history from the bell.
+- اختار نغمة جيبك من الإعدادات أو فعّل الوضع الصامت للتنبيهات.
+- Preview three Geebak notification sounds in Settings or choose Silent.

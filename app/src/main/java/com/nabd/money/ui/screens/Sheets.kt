@@ -784,6 +784,11 @@ fun SettingsDialog(vm: AppViewModel, onDismiss: () -> Unit) {
     var low by remember { mutableStateOf(s.lowBalance.toInt().toString()) }
     var large by remember { mutableStateOf(s.largeSpend.toInt().toString()) }
     var notify by remember { mutableStateOf(s.notifyCaptures) }
+    val toneContext = androidx.compose.ui.platform.LocalContext.current
+    val sounds = com.nabd.money.util.Notifier
+    var tone by remember { mutableStateOf(sounds.tone(toneContext)) }
+    var preview by remember { mutableStateOf<android.media.Ringtone?>(null) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { preview?.stop() } }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = NabdColors.Surface,
@@ -848,6 +853,20 @@ fun SettingsDialog(vm: AppViewModel, onDismiss: () -> Unit) {
                     Text("إشعار مع كل عملية ملتقطة", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     Switch(checked = notify, onCheckedChange = { notify = it })
                 }
+                Text("نغمة تنبيهات جيبك", style = MaterialTheme.typography.titleSmall)
+                sounds.tones.forEach { (key, label) ->
+                    TextButton(onClick = {
+                        preview?.stop()
+                        tone = key
+                        preview = sounds.toneUri(toneContext, key)?.let {
+                            android.media.RingtoneManager.getRingtone(toneContext, it)
+                        }
+                        preview?.play()
+                    }) {
+                        Text(if (tone == key) "✓" else "○")
+                        Text(label)
+                    }
+                }
                 Text(
                     "بياناتك المالية على الموبايل بس. النت بيستخدم للتحديثات ورسايل جيبك والأسعار، من غير بيانات مالية.",
                     style = MaterialTheme.typography.labelSmall, color = NabdColors.TextFaint
@@ -858,6 +877,7 @@ fun SettingsDialog(vm: AppViewModel, onDismiss: () -> Unit) {
             TextButton(onClick = {
                 Money.parseInput(low)?.let { s.lowBalance = it }
                 Money.parseInput(large)?.let { s.largeSpend = it }
+                sounds.saveTone(toneContext, tone)
                 s.notifyCaptures = notify
                 onDismiss()
             }) { Text("حفظ") }

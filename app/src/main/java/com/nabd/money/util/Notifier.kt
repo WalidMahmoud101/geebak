@@ -24,6 +24,34 @@ object Notifier {
     private const val CH_CAPTURE = "captures"
     private const val CH_ALERTS = "alerts"
 
+    val tones = mapOf("default" to "صوت النظام الحالي", "geebak_bell" to "جرس جيبك", "geebak_drop" to "قطرة", "geebak_spark" to "لمعة", "silent" to "صامت")
+    fun tone(ctx: Context) = ctx.getSharedPreferences("nabd", Context.MODE_PRIVATE).getString("notification_tone", "default")?.takeIf { it in tones } ?: "default"
+    fun saveTone(ctx: Context, value: String) {
+        if (value in tones) ctx.getSharedPreferences("nabd", Context.MODE_PRIVATE).edit().putString("notification_tone", value).apply()
+    }
+
+    fun toneUri(ctx: Context, value: String): android.net.Uri? = when (value) {
+        "default" -> android.provider.Settings.System.DEFAULT_NOTIFICATION_URI
+        "silent" -> null
+        else -> android.net.Uri.parse("android.resource://${ctx.packageName}/raw/$value")
+    }
+
+    private fun selectedChannel(ctx: Context, base: String): String {
+        val value = tone(ctx)
+        if (value == "default") return base
+        val manager = ctx.getSystemService(NotificationManager::class.java)
+        val id = "${base}_$value"
+        if (manager.getNotificationChannel(id) == null) {
+            val name = if (base == CH_CAPTURE) "العمليات الملتقطة" else "تنبيهات الوكلاء"
+            val importance = if (base == CH_CAPTURE) NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_HIGH
+            val channel = NotificationChannel(id, "$name • ${tones[value]}", importance)
+            val audio = android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).build()
+            channel.setSound(toneUri(ctx, value), audio)
+            manager.createNotificationChannel(channel)
+        }
+        return id
+    }
+
     fun ensureChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
@@ -79,7 +107,7 @@ object Notifier {
             Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val n = NotificationCompat.Builder(ctx, channel)
+        val n = NotificationCompat.Builder(ctx, selectedChannel(ctx, channel))
             .setSmallIcon(R.drawable.ic_stat_geebak)
             .setColor(0xFF2EF2B5.toInt())
             .setContentTitle(title)
