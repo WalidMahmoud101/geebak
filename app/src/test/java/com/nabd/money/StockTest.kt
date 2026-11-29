@@ -349,6 +349,7 @@ class StockTest {
         SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
             db.execSQL("DROP TABLE stock_items")
             db.execSQL("DROP TABLE stock_prices")
+            db.execSQL("ALTER TABLE insights DROP COLUMN archived")
             db.execSQL("INSERT INTO budgets VALUES ('HOME', 6000.0)")
             db.execSQL("INSERT INTO invoices (number, createdAt, company, employee, scope, total, itemCount, itemsJson) VALUES ('NBD-1', 1, 'ACME', 'x', 'y', 10.0, 1, '[]')")
             db.version = 5

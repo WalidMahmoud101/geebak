@@ -55,15 +55,19 @@ class AgentEngine(
         true
     }
 
-    private suspend fun ingestLocked(m: RawMessage, notify: Boolean): Txn? {
-        // بعد "ابدأ من جديد" الرسائل القديمة ماترجعش
-        if (m.timestamp < settings.ignoreBefore) return null
-        val agent = AgentRegistry.sources.firstOrNull { settings.isEnabled(it.id) && it.matches(m) } ?: return null
+    private fun parseCapture(agent: SourceAgent, m: RawMessage): ParsedMoney? {
         val notificationText = "${m.title}\n${m.text}"
         val confirmedDirection = if (agent.id == "instapay") InstaPayRequest.confirmedDirection(notificationText) else null
         if (agent.id == "instapay" && InstaPayRequest.isRequest(notificationText) && confirmedDirection == null) return null
         val parsed = agent.parse(m) ?: return null
-        val p = if (confirmedDirection != null) parsed.copy(direction = confirmedDirection) else parsed
+        return if (confirmedDirection != null) parsed.copy(direction = confirmedDirection) else parsed
+    }
+
+    private suspend fun ingestLocked(m: RawMessage, notify: Boolean): Txn? {
+        // بعد "ابدأ من جديد" الرسائل القديمة ماترجعش
+        if (m.timestamp < settings.ignoreBefore) return null
+        val agent = AgentRegistry.sources.firstOrNull { settings.isEnabled(it.id) && it.matches(m) } ?: return null
+        val p = parseCapture(agent, m) ?: return null
         val account = resolveAccount(agent, m, p)
 
         val amount = p.amount
@@ -121,7 +125,7 @@ class AgentEngine(
             timestamp = m.timestamp,
             source = m.channel,
             agentId = agent.id,
-            rawText = m.text.take(600),
+            rawText = listOf(m.title, m.text).filter { it.isNotBlank() }.joinToString("\n").take(600),
             fingerprint = "${agent.id}|${m.text.trim().hashCode()}|${m.timestamp / 600_000}",
             excluded = isRefund,
         )
@@ -322,11 +326,13 @@ class AgentEngine(
             if (t.source == TxnSource.MANUAL) continue
             val raw = t.rawText ?: continue
             val agent = AgentRegistry.byId(t.agentId) as? SourceAgent ?: continue
-            val p = agent.parse(RawMessage(t.source, "", text = raw, timestamp = t.timestamp))
+            val p = parseCapture(agent, RawMessage(t.source, "", text = raw, timestamp = t.timestamp))
             if (p == null || p.amount == null || p.direction == null || p.amount <= 0.0) {
+                // Older notifications may have saved only their body, without the title needed to parse them.
+                if (t.source == TxnSource.NOTIFICATION) continue
                 dao.deleteTxn(t); removed++; continue
             }
-            var u = t
+            var u = t.copy(balanceAfter = p.balance ?: t.balanceAfter)
             if (abs(p.amount - t.amount) > 0.001 && p.currency.equals(t.currency, ignoreCase = true)) u = u.copy(amount = p.amount)
             if (p.direction != t.direction && !t.excluded) u = u.copy(direction = p.direction)
             if (t.merchant.isNullOrBlank() || garbageMerchant.containsMatchIn(t.merchant)) {
@@ -353,12 +359,21 @@ class AgentEngine(
         for (m in messages.sortedBy { it.timestamp }) {
             if (m.timestamp < settings.ignoreBefore) continue
             val agent = AgentRegistry.sources.firstOrNull { settings.isEnabled(it.id) && it.matches(m) } ?: continue
-            val p = agent.parse(m) ?: continue
+            val p = parseCapture(agent, m) ?: continue
             val bal = p.balance ?: continue
             val account = lookupAccount(agent, m, p) ?: continue
             if (account.isCredit) continue
             val old = base[account.id]
             if (old == null || m.timestamp >= old.ts) base[account.id] = Base(m.timestamp, bal)
+        }
+        for (t in dao.allTxnsOnce()) {
+            val id = t.accountId ?: continue
+            val balance = t.balanceAfter ?: continue
+            if (t.source == TxnSource.MANUAL || t.timestamp < settings.ignoreBefore) continue
+            val account = dao.account(id) ?: continue
+            if (account.isCredit || !t.currency.equals(account.currency, ignoreCase = true)) continue
+            val old = base[id]
+            if (old == null || t.timestamp > old.ts) base[id] = Base(t.timestamp, balance)
         }
         var changed = 0
         for ((id, b) in base) {
@@ -367,6 +382,7 @@ class AgentEngine(
                 .filter { it.timestamp > b.ts && it.balanceAfter == null && it.currency.equals(a.currency, ignoreCase = true) }
             val balance = b.value + after.sumOf { if (it.direction == Direction.IN) it.amount else -it.amount }
             val at = maxOf(b.ts, after.maxOfOrNull { it.timestamp } ?: 0L)
+            if (at < a.balanceAt) continue
             if (abs(balance - a.balance) > 0.005 || !a.balanceKnown) {
                 dao.updateAccount(a.copy(balance = balance, balanceKnown = true, balanceAt = at, updatedAt = now()))
                 changed++

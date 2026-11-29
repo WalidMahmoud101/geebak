@@ -17,47 +17,44 @@ object InboxScanner {
      * مراجعة شاملة: يصلّح العمليات اللي اتسجلت غلط، يلقط اللي فاته (شحن الرصيد مثلاً)، ويرجّع الأرصدة من آخر رصيد حقيقي في الرسايل.
      * بيقرا رسايل الـ120 يوم اللي فاتت بس.
      */
-    suspend fun heal(ctx: Context, engine: AgentEngine, days: Int = 120): String {
-        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) return "محتاج إذن الرسايل"
+    suspend fun heal(ctx: Context, engine: AgentEngine, days: Int = 120, reviewNotifications: Boolean = false): String {
+        val canReadSms = ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
+        if (!canReadSms && !reviewNotifications) return "محتاج إذن الرسايل"
         val fixes = engine.revalidate()
-        val scanned = scan(ctx, engine, days)
-        val all = mutableListOf<RawMessage>()
-        val since = System.currentTimeMillis() - days * 86_400_000L
-        ctx.contentResolver.query(
-            Telephony.Sms.Inbox.CONTENT_URI,
-            arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE),
-            "${Telephony.Sms.DATE} > ?", arrayOf(since.toString()), "${Telephony.Sms.DATE} ASC"
-        )?.use { c ->
-            while (c.moveToNext()) {
-                all += RawMessage(TxnSource.SMS, c.getString(0) ?: continue, text = c.getString(1) ?: continue, timestamp = c.getLong(2))
-            }
-        }
-        val rebalanced = engine.rebuildBalances(all)
-        return "اتحذف ${fixes.removed} عملية غلط، واتصلح ${fixes.fixed}، واتضاف ${scanned.captured} جديدة، واتظبط رصيد $rebalanced حساب"
+        val messages = if (canReadSms) readMessages(ctx, days) else emptyList()
+        val captured = messages.count { engine.ingest(it, notify = false) != null }
+        val rebalanced = engine.rebuildBalances(messages)
+        val summary = "اتحذف ${fixes.removed} عملية غلط، واتصلح ${fixes.fixed}، واتضاف ${captured} جديدة، واتظبط رصيد $rebalanced حساب"
+        if (!reviewNotifications) return summary
+
+        val notifications = NotificationCatcher.reviewActive()
+        val notificationSummary = if (notifications == null) "إشعارات التطبيقات مش متاحة للمراجعة" else "اتراجعت إشعارات التطبيقات المتاحة"
+        val smsSummary = if (canReadSms) summary else "$summary. محتاج إذن الرسايل"
+        return "$smsSummary. $notificationSummary"
     }
 
     suspend fun scan(ctx: Context, engine: AgentEngine, days: Int, notify: Boolean = false): Result {
         if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
             return Result(0, 0)
         }
+        val messages = readMessages(ctx, days)
+        return Result(messages.size, messages.count { engine.ingest(it, notify) != null })
+    }
+
+    private fun readMessages(ctx: Context, days: Int): List<RawMessage> {
         val since = System.currentTimeMillis() - days * 86_400_000L
-        var scanned = 0
-        var captured = 0
+        val messages = mutableListOf<RawMessage>()
         ctx.contentResolver.query(
             Telephony.Sms.Inbox.CONTENT_URI,
             arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE),
-            "${Telephony.Sms.DATE} > ?",
-            arrayOf(since.toString()),
-            "${Telephony.Sms.DATE} ASC"
-        )?.use { c ->
-            while (c.moveToNext()) {
-                val address = c.getString(0) ?: continue
-                val body = c.getString(1) ?: continue
-                scanned++
-                val msg = RawMessage(TxnSource.SMS, address, text = body, timestamp = c.getLong(2))
-                if (engine.ingest(msg, notify) != null) captured++
+            "${Telephony.Sms.DATE} > ?", arrayOf(since.toString()), "${Telephony.Sms.DATE} ASC"
+        )?.use { cursor ->
+            while (cursor.moveToNext()) {
+                val address = cursor.getString(0) ?: continue
+                val body = cursor.getString(1) ?: continue
+                messages += RawMessage(TxnSource.SMS, address, text = body, timestamp = cursor.getLong(2))
             }
         }
-        return Result(scanned, captured)
+        return messages
     }
 }

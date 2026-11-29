@@ -255,7 +255,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** مراجعة شاملة للرسايل: يصلّح العمليات والأرصدة */
     fun healAll() = viewModelScope.launch(Dispatchers.IO) {
         healMessage.value = "بيراجع الرسايل…"
-        healMessage.value = runCatching { InboxScanner.heal(getApplication(), engine) }.getOrElse { "حصل خطأ: ${it.message}" }
+        healMessage.value = runCatching { InboxScanner.heal(getApplication(), engine, reviewNotifications = true) }.getOrElse { "حصل خطأ: ${it.message}" }
     }
 
     fun scanInbox(days: Int = 120) {

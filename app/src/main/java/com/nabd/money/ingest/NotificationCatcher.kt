@@ -29,53 +29,65 @@ class NotificationCatcher : NotificationListenerService() {
 
     /** أول ما الخدمة تشتغل: نلقط الإشعارات اللي لسه ظاهرة (وصلت والخدمة واقفة) */
     override fun onListenerConnected() {
-        runCatching { activeNotifications }.getOrNull()?.forEach { handle(it) }
+        connected = this
+        scope.launch { replayActive(notify = true) }
+    }
+
+    override fun onListenerDisconnected() {
+        if (connected === this) connected = null
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        handle(sbn)
+        if (sbn != null) scope.launch { handle(sbn, notify = true) }
     }
 
-    private fun handle(sbn: StatusBarNotification?) {
-        sbn ?: return
+    private suspend fun replayActive(notify: Boolean): Int? {
+        val notifications = runCatching { activeNotifications }.getOrNull() ?: return null
+        return notifications.sortedBy { it.postTime }.count { handle(it, notify) }
+    }
+
+    private suspend fun handle(sbn: StatusBarNotification, notify: Boolean): Boolean {
         val pkg = sbn.packageName
-        if (pkg == packageName || pkg in skip) return
-        if (pkg == runCatching { Telephony.Sms.getDefaultSmsPackage(this) }.getOrNull()) return
-        val n = sbn.notification ?: return
+        if (pkg == packageName || pkg in skip) return false
+        if (pkg == runCatching { Telephony.Sms.getDefaultSmsPackage(this) }.getOrNull()) return false
+        val n = sbn.notification ?: return false
         // InstaPay may put the useful text on a grouped summary rather than a child.
-        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0 && pkg != INSTAPAY_PACKAGE) return
-        if (n.flags and Notification.FLAG_ONGOING_EVENT != 0) return
+        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0 && pkg != INSTAPAY_PACKAGE) return false
+        if (n.flags and Notification.FLAG_ONGOING_EVENT != 0) return false
         val candidates = NotificationContent.candidates(n, includeTitleOnly = pkg == INSTAPAY_PACKAGE)
-        if (candidates.isEmpty()) return
+        if (candidates.isEmpty()) return false
 
         val label = runCatching {
             packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
         }.getOrDefault("")
 
-        val app = application as NabdApp
-        scope.launch {
-            for (candidate in candidates) {
-                val message = RawMessage(
-                    channel = TxnSource.NOTIFICATION,
-                    sender = pkg,
-                    appLabel = label,
-                    title = candidate.title,
-                    text = candidate.text,
-                    timestamp = sbn.postTime,
-                )
-                if (pkg == INSTAPAY_PACKAGE && app.engine.captureInstaPayRequest(message)) break
-                val saved = app.engine.ingest(message)
-                if (saved != null) break
-            }
+        val engine = (application as NabdApp).engine
+        for (candidate in candidates) {
+            val message = RawMessage(
+                channel = TxnSource.NOTIFICATION,
+                sender = pkg,
+                appLabel = label,
+                title = candidate.title,
+                text = candidate.text,
+                timestamp = sbn.postTime,
+            )
+            if (pkg == INSTAPAY_PACKAGE && engine.captureInstaPayRequest(message, notify)) return true
+            if (engine.ingest(message, notify) != null) return true
         }
+        return false
     }
 
     override fun onDestroy() {
+        onListenerDisconnected()
         scope.cancel()
         super.onDestroy()
     }
 
     companion object {
+        @Volatile private var connected: NotificationCatcher? = null
+
+        suspend fun reviewActive(): Int? = connected?.replayActive(notify = false)
+
         const val INSTAPAY_PACKAGE = "com.egyptianbanks.instapay"
     }
 }

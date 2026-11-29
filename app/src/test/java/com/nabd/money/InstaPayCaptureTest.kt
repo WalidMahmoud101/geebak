@@ -67,6 +67,8 @@ class InstaPayCaptureTest {
         assertEquals(Direction.OUT, debit.direction)
         assertEquals(500.25, debit.amount, 0.001)
         assertEquals(1249.75, dao.account(debit.accountId!!)!!.balance, 0.001)
+        app.engine.revalidate()
+        assertEquals(listOf(Direction.IN, Direction.IN, Direction.OUT), dao.allTxnsOnce().sortedBy { it.timestamp }.map { it.direction })
 
     }
 
