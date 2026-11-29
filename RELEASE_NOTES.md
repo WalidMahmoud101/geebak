@@ -1,2 +1,2 @@
-- قائمة نغمات قابلة للفتح والإغلاق ونغمة شخرة تجريبية بثلاثة مستويات صوت، مع اختيار الاهتزاز بشكل مستقل.
-- Expand the sound settings to try the optional Snore tone at three volumes with independent vibration.
+- تحديث نغمة «شخرة (تجريبية)» بمقطع مدته ٣ ثوانٍ.
+- Updated the optional experimental Snore tone with a three-second clip.
