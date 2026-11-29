@@ -1,4 +1,2 @@
-- تحسين التقاط إشعارات InstaPay المباشرة، حتى لو رسالة البنك ماوصلتش. التطبيق بيقرأ النص الظاهر في الإشعار لما النص الموسّع يكون فاضي، وبيتعامل مع إشعارات InstaPay المجمّعة.
-- لو إشعار InstaPay ورسالة البنك لنفس التحويل وصلوا معًا، العملية بتتسجل مرة واحدة. المصدر المعروض ممكن يكون البنك في الحالة دي.
-- Improved direct InstaPay notification capture when no bank SMS arrives, including notifications with empty expanded text or grouped alerts.
-- When both InstaPay and bank alerts arrive for one transfer, Geebak keeps a single transaction; the displayed source may be the bank.
+- تصحيح كلمة حالة تنزيل التحديث في الواجهة الإنجليزية لتظهر «Downloading» مع نسبة التحميل.
+- Fixed the update progress label in English: it now reads “Downloading” with the progress percentage.

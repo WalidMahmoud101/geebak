@@ -446,7 +446,7 @@
   "بيقرا الفاتورة…": "Reading receipt…",
   "بيقرا رسايل البنك والمحافظ وإشعارات InstaPay وBinance وغيرهم، ويطلّع اتخصم كام والباقي كام. ويتجاهل الأكواد السرية والإعلانات.": "Reads bank and wallet messages and notifications from InstaPay, Binance, and others. Captures charges and remaining balances while ignoring one-time codes and ads.",
   "بينانس": "Binance",
-  "بينزل ${(progress * 100).toInt()}%": "Benzyl ZXQ0XZ%",
+  "بينزل ${(progress * 100).toInt()}%": "Downloading ZXQ0XZ%",
   "بينزل التحديث…": "Downloading the update...",
   "تأكيد": "to be sure",
   "تبدأ من أول $month؟": "Starting from the first ZXQ0XZ?",
