@@ -48,6 +48,14 @@ class MoneyParserTest {
     }
 
     @Test
+    fun instapayNotificationFromScreenshot() {
+        val p = MoneyParser.parse("InstaPay You have received 1000.00 EGP from sayed2289@instapay")!!
+        assertEquals(1000.0, p.amount!!, 0.001)
+        assertEquals(Direction.IN, p.direction)
+        assertEquals("EGP", p.currency)
+    }
+
+    @Test
     fun binanceDeposit() {
         val p = MoneyParser.parse("Deposit Successful: 100 USDT has been credited to your Binance account", "USDT")!!
         assertEquals(100.0, p.amount!!, 0.001)

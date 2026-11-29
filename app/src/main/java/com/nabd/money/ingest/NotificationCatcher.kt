@@ -42,14 +42,11 @@ class NotificationCatcher : NotificationListenerService() {
         if (pkg == packageName || pkg in skip) return
         if (pkg == runCatching { Telephony.Sms.getDefaultSmsPackage(this) }.getOrNull()) return
         val n = sbn.notification ?: return
-        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+        // InstaPay may put the useful text on a grouped summary rather than a child.
+        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0 && pkg != INSTAPAY_PACKAGE) return
         if (n.flags and Notification.FLAG_ONGOING_EVENT != 0) return
-
-        val extras = n.extras
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-        val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
-            ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
-        if (text.isBlank()) return
+        val candidates = NotificationContent.candidates(n, includeTitleOnly = pkg == INSTAPAY_PACKAGE)
+        if (candidates.isEmpty()) return
 
         val label = runCatching {
             packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
@@ -57,21 +54,26 @@ class NotificationCatcher : NotificationListenerService() {
 
         val app = application as NabdApp
         scope.launch {
-            app.engine.ingest(
-                RawMessage(
+            for (candidate in candidates) {
+                val saved = app.engine.ingest(RawMessage(
                     channel = TxnSource.NOTIFICATION,
                     sender = pkg,
                     appLabel = label,
-                    title = title,
-                    text = text,
+                    title = candidate.title,
+                    text = candidate.text,
                     timestamp = sbn.postTime,
-                )
-            )
+                ))
+                if (saved != null) break
+            }
         }
     }
 
     override fun onDestroy() {
         scope.cancel()
         super.onDestroy()
+    }
+
+    companion object {
+        const val INSTAPAY_PACKAGE = "com.egyptianbanks.instapay"
     }
 }

@@ -1,3 +1,4 @@
-- جيبك بقى يدعم العربية والإنجليزية من الإعدادات، مع حفظ اللغة وتغيير اتجاه الواجهة والتاريخ وصيغة المبالغ.
-- الإدخال الصوتي بقى يفهم جمل إنجليزية أساسية للمصروف والدخل والمرتب، بجانب العامية المصرية.
-- English UI is now available in Settings, with left-to-right layout, localized dates and amounts, and basic English voice entries.
+- تحسين التقاط إشعارات InstaPay المباشرة، حتى لو رسالة البنك ماوصلتش. التطبيق بيقرأ النص الظاهر في الإشعار لما النص الموسّع يكون فاضي، وبيتعامل مع إشعارات InstaPay المجمّعة.
+- لو إشعار InstaPay ورسالة البنك لنفس التحويل وصلوا معًا، العملية بتتسجل مرة واحدة. المصدر المعروض ممكن يكون البنك في الحالة دي.
+- Improved direct InstaPay notification capture when no bank SMS arrives, including notifications with empty expanded text or grouped alerts.
+- When both InstaPay and bank alerts arrive for one transfer, Geebak keeps a single transaction; the displayed source may be the bank.
