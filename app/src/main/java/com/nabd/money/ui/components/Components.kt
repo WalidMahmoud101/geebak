@@ -30,7 +30,8 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.nabd.money.ui.i18n.Text
+import com.nabd.money.ui.i18n.Language
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -244,17 +245,19 @@ fun TxnRow(
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                t.merchant ?: t.category,
+                t.merchant ?: Language.translate(t.category),
+                translate = false,
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 listOfNotNull(
-                    t.category.takeIf { t.merchant != null },
-                    accountName ?: "كاش",
+                    t.category.takeIf { t.merchant != null }?.let(Language::translate),
+                    (accountName ?: "كاش").let(Language::translate),
                     Dates.time(t.timestamp),
                 ).joinToString(" · "),
+                translate = false,
                 style = MaterialTheme.typography.bodySmall,
                 color = NabdColors.TextDim,
                 maxLines = 1,
@@ -398,7 +401,7 @@ fun MonthSwitcher(ym: YearMonth, onPrev: () -> Unit, onNext: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         // في الـ RTL أول عنصر بيبقى على اليمين = الشهر اللي فات
-        IconButton(onClick = onPrev) { Icon(Icons.Rounded.ChevronRight, "الشهر اللي فات") }
+        IconButton(onClick = onPrev) { Icon(if (Language.current == "en") Icons.Rounded.ChevronLeft else Icons.Rounded.ChevronRight, "الشهر اللي فات") }
         Text(
             Dates.monthLabel(ym),
             modifier = Modifier.weight(1f),
@@ -406,7 +409,7 @@ fun MonthSwitcher(ym: YearMonth, onPrev: () -> Unit, onNext: () -> Unit) {
             style = MaterialTheme.typography.titleMedium
         )
         IconButton(onClick = onNext, enabled = ym < YearMonth.now()) {
-            Icon(Icons.Rounded.ChevronLeft, "الشهر الجاي")
+            Icon(if (Language.current == "en") Icons.Rounded.ChevronRight else Icons.Rounded.ChevronLeft, "الشهر الجاي")
         }
     }
 }

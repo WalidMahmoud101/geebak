@@ -26,6 +26,7 @@ class NabdApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.nabd.money.ui.i18n.Language.initialize(this)
         db = NabdDatabase.build(this)
         settings = Settings(this)
         engine = AgentEngine(this, db.dao(), settings)

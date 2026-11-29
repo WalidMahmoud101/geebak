@@ -35,6 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bathtub
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -63,7 +64,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
+import com.nabd.money.ui.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -331,7 +332,7 @@ fun StockContent(
     LazyColumn(modifier, contentPadding = ScreenPadding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowForward, "رجوع") }
+                IconButton(onClick = onBack) { Icon(if (com.nabd.money.ui.i18n.Language.current == "en") Icons.Rounded.ArrowBack else Icons.Rounded.ArrowForward, "رجوع") }
                 Column(Modifier.weight(1f)) {
                     Text("المخزون", style = MaterialTheme.typography.headlineSmall)
                     Text(

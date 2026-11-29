@@ -37,34 +37,37 @@ object VoiceParser {
 
     private fun rx(p: String) = Regex(p, RegexOption.IGNORE_CASE)
 
-    private val outVerbs = rx("""(صرفت|صرفنا|دفعت|دفعنا|اشتريت|اشترينا|جبت|جبنا|سددت|خلصت|اتخصم|خصم|دافع|حاسبت|ادفع|فاتوره|اكلت|شربت|ركبت|مونت|فولت|شحنت|سحبت|ارسلت|حولت|اتسحب|(^|\s)(اتبعت|بعت)(\s|$))""")
+    private val outVerbs = rx("""(صرفت|صرفنا|دفعت|دفعنا|اشتريت|اشترينا|جبت|جبنا|سددت|خلصت|اتخصم|خصم|دافع|حاسبت|ادفع|فاتوره|اكلت|شربت|ركبت|مونت|فولت|شحنت|سحبت|ارسلت|حولت|اتسحب|(^|\s)(اتبعت|بعت)(\s|$)|\b(spent|paid|bought|purchased|sent|withdrew|charged)\b)""")
     /** "اتبعتلي" / "اتضافلي": فلوس جاتلي، حتى لو فيها حروف فعل خروج */
-    private val toMeIn = rx("""(اتبعتلي|اتبعتلى|بعتولي|بعتلي|اتضافلي|اتضافلى|اتضاف\s*لي|اتضاف|اتحطلي|اتحط\s*في|وصلني|وصلتني|وصلتلي|وصلي|اتودعلي|اتودع|نزللي|نزلي|اتحولي|اتحول\s*لي|رجعولي|اضافه\s*ل)""")
-    private val inWords = rx("""(قبضت|استلمت|جالي|جالى|جاتلي|دخلي|دخل لي|حولولي|حولي|اتحولي|اتحول لي|كسبت|رجعولي|رجعلي|ايداع|المرتب|مرتب|راتب|عموله|بونص|مكافاه)""")
-    private val addWords = rx("""(^|\s)(ضيف|اضف|زود|حط|ضيفلي)(\s|$)""")
-    private val salaryWords = rx("""(مرتب|راتب|المرتب|الراتب)""")
+    private val toMeIn = rx("""(اتبعتلي|اتبعتلى|بعتولي|بعتلي|اتضافلي|اتضافلى|اتضاف\s*لي|اتضاف|اتحطلي|اتحط\s*في|وصلني|وصلتني|وصلتلي|وصلي|اتودعلي|اتودع|نزللي|نزلي|اتحولي|اتحول\s*لي|رجعولي|اضافه\s*ل|\b(sent to me|transferred to me|paid me)\b)""")
+    private val inWords = rx("""(قبضت|استلمت|جالي|جالى|جاتلي|دخلي|دخل لي|حولولي|حولي|اتحولي|اتحول لي|كسبت|رجعولي|رجعلي|ايداع|المرتب|مرتب|راتب|عموله|بونص|مكافاه|\b(received|earned|deposited|salary|income|refund|reimbursed)\b)""")
+    private val addWords = rx("""(^|\s)(ضيف|اضف|زود|حط|ضيفلي|add)(\s|$)""")
+    private val salaryWords = rx("""(مرتب|راتب|المرتب|الراتب|\bsalary\b|\bpaycheck\b)""")
 
-    private val companyRx = rx("""(علي|على) حساب (الشركه|الشغل|المكتب)|للشركه|للمكتب|هسترده|هاخده من الشركه|مصاريف شغل|من جيبي للشغل""")
+    private val companyRx = rx("""(علي|على) حساب (الشركه|الشغل|المكتب)|للشركه|للمكتب|هسترده|هاخده من الشركه|مصاريف شغل|من جيبي للشغل|\b(for work|for the company|company expense|reimbursable)\b""")
 
     private val purposeRx = listOf(
-        Purpose.HOME to rx("""(^|\s)(ل|لل)?(البيت|بيت)(\s|$)|مصروف البيت"""),
-        Purpose.CAR to rx("""(^|\s)(ل|لل)?(العربيه|عربيه)(\s|$)"""),
-        Purpose.OUTING to rx("""(خروجه|خروجات|خرجت|فسحه|سهره|خرجنا)"""),
-        Purpose.WORK to rx("""(^|\s)(ل|لل)?(الشغل|شغل|الشركه|المكتب)(\s|$)"""),
-        Purpose.PERSONAL to rx("""(^|\s)(ليا|لنفسي|شخصي)(\s|$)"""),
+        Purpose.HOME to rx("""(^|\s)(ل|لل)?(البيت|بيت)(\s|$)|مصروف البيت|\b(for home|for the house|household)\b"""),
+        Purpose.CAR to rx("""(^|\s)(ل|لل)?(العربيه|عربيه)(\s|$)|\b(for the car|for my car|fuel)\b"""),
+        Purpose.OUTING to rx("""(خروجه|خروجات|خرجت|فسحه|سهره|خرجنا|\b(outings?|going out)\b)"""),
+        Purpose.WORK to rx("""(^|\s)(ل|لل)?(الشغل|شغل|الشركه|المكتب)(\s|$)|\b(for work|for the company)\b"""),
+        Purpose.PERSONAL to rx("""(^|\s)(ليا|لنفسي|شخصي)(\s|$)|\b(personal|for myself)\b"""),
     )
 
     private val quantityAfter = rx("""^\s*(كيلو|كيلوات|جرام|جم|علبه|علب|ازازه|ازايز|حته|حتت|قطعه|قطع|لتر|متر|كرتونه|كيس|اكياس|رغيف|ارغفه|مره|مرات|يوم|ايام|ساعه|ساعات|دقيقه|%|x)""")
     private val timeBefore = rx("""(الساعه|ساعه|يوم|رقم|الدور)\s*$""")
     private val numberRx = Regex("""\d+(?:\.\d+)?""")
 
-    private val splitRx = rx("""\s+(?:وكمان|كمان|وبعدين|بعدين|و)\s*(?=\d|صرفت|دفعت|اشتريت|جبت)""")
+    private val splitRx = rx("""\s+(?:وكمان|كمان|وبعدين|بعدين|و|and then|and)\s*(?=\d|صرفت|دفعت|اشتريت|جبت|spent|paid|bought)""")
 
     private val dayNames = mapOf(
         "السبت" to DayOfWeek.SATURDAY, "الحد" to DayOfWeek.SUNDAY, "الاحد" to DayOfWeek.SUNDAY,
         "الاتنين" to DayOfWeek.MONDAY, "الاثنين" to DayOfWeek.MONDAY, "التلات" to DayOfWeek.TUESDAY,
         "الثلاثاء" to DayOfWeek.TUESDAY, "التلاتاء" to DayOfWeek.TUESDAY, "الاربع" to DayOfWeek.WEDNESDAY,
         "الاربعاء" to DayOfWeek.WEDNESDAY, "الخميس" to DayOfWeek.THURSDAY, "الجمعه" to DayOfWeek.FRIDAY,
+        "monday" to DayOfWeek.MONDAY, "tuesday" to DayOfWeek.TUESDAY, "wednesday" to DayOfWeek.WEDNESDAY,
+        "thursday" to DayOfWeek.THURSDAY, "friday" to DayOfWeek.FRIDAY, "saturday" to DayOfWeek.SATURDAY,
+        "sunday" to DayOfWeek.SUNDAY,
     )
 
     private val stop: Set<String> = setOf(
@@ -77,10 +80,10 @@ object VoiceParser {
         "ايام", "للبيت", "البيت", "بيت", "لبيت", "للشغل", "الشغل", "شغل", "للعربيه", "العربيه", "عربيه",
         "خروجه", "خروجات", "فسحه", "على", "علي", "حساب", "الشركه", "للشركه", "المكتب", "للمكتب", "هسترده",
         "كاش", "نقدي", "جيبي", "مصروف", "مصاريف", "ليا", "لنفسي", "شخصي", "و", "في", "عند", "ل", "ب",
-        "ده", "دي", "اللي", "علشان", "عشان", "لما",
+        "ده", "دي", "اللي", "علشان", "عشان", "لما", "i", "we", "spent", "paid", "bought", "purchased", "sent", "withdrew", "charged", "received", "earned", "deposited", "add", "salary", "income", "refund", "reimbursed", "yesterday", "today", "tomorrow", "dollars", "dollar", "pounds", "pound", "egp", "for", "the", "my", "to", "from", "on", "at", "with", "work", "company", "home", "house", "car", "personal", "expense",
     ) + dayNames.keys
 
-    private val leadingPreps = setOf("في", "من", "عند", "على", "علي", "ل", "ب", "ف", "لل", "و", "بتاع", "بتاعه")
+    private val leadingPreps = setOf("في", "من", "عند", "على", "علي", "ل", "ب", "ف", "لل", "و", "بتاع", "بتاعه", "at", "in", "on", "for", "to", "from")
 
     private val accountSynonyms = mapOf(
         "vodafone_cash" to listOf("فودافون كاش", "فودافون"),
@@ -174,7 +177,7 @@ object VoiceParser {
             val account = findAccount(sn, accounts) ?: globalAccount
             val currency = when {
                 Regex("usdt|تيثر|يو اس دي تي", RegexOption.IGNORE_CASE).containsMatchIn(sn) -> "USDT"
-                Regex("دولار|\\$|usd", RegexOption.IGNORE_CASE).containsMatchIn(sn) ->
+                Regex("دولار|\\$|usd|\\bdollars?\\b", RegexOption.IGNORE_CASE).containsMatchIn(sn) ->
                     // حساب كريبتو بالدولار = USDT
                     if (account?.currency in setOf("USDT", "USDC")) account!!.currency else "USD"
                 else -> account?.currency ?: "EGP"
@@ -209,7 +212,7 @@ object VoiceParser {
                 accountId = account?.id,
                 timestamp = (parseTime(sn, now) ?: globalTime ?: now)
                     .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
-                note = "بالصوت: ${raw.trim().take(120)}",
+                note = (if (com.nabd.money.ui.i18n.Language.current == "en") "Voice: " else "بالصوت: ") + raw.trim().take(120),
                 company = company,
             )
         }
@@ -252,26 +255,26 @@ object VoiceParser {
         }
     }
 
-    private val hourRx = Regex("""(?:الساعه|ساعه)\s*(\d{1,2})(?:[:.](\d{2}))?(\s*(?:و\s*)?(ونص|نص|وربع|ربع|وتلت|تلت))?""")
+    private val hourRx = Regex("""(?:الساعه|ساعه|at)\s*(\d{1,2})(?:[:.](\d{2}))?(\s*(?:و\s*)?(ونص|نص|وربع|ربع|وتلت|تلت))?""")
 
     /** "امبارح"، "اول امبارح"، "يوم الخميس"، "من 3 ايام"، "الساعه 3 العصر"، "بالليل" */
     fun parseTime(sn: String, now: LocalDateTime): LocalDateTime? {
         val today = now.toLocalDate()
         var date: LocalDate? = when {
-            sn.contains("اول امبارح") -> today.minusDays(2)
-            sn.contains("امبارح") || sn.contains("امس") -> today.minusDays(1)
+            sn.contains("اول امبارح") || sn.contains("day before yesterday") -> today.minusDays(2)
+            sn.contains("امبارح") || sn.contains("امس") || sn.contains("yesterday") -> today.minusDays(1)
             sn.contains("من يومين") -> today.minusDays(2)
             else -> Regex("""من (\d{1,2}) ايام""").find(sn)?.groupValues?.get(1)?.toLongOrNull()?.let { today.minusDays(it) }
         }
         if (date == null) {
-            dayNames.entries.firstOrNull { (k, _) -> Regex("""(^|\s)(يوم\s+)?$k(\s|$)""").containsMatchIn(sn) }?.let { (_, dow) ->
+            dayNames.entries.firstOrNull { (k, _) -> Regex("""(^|\s)(يوم\s+|on\s+)?$k(\s|$)""").containsMatchIn(sn) }?.let { (_, dow) ->
                 var d = today
                 while (d.dayOfWeek != dow) d = d.minusDays(1)
                 date = d
             }
         }
-        val pm = Regex("""(الضهر|الظهر|العصر|المغرب|بالليل|بليل|الليل|مساء|العشا)""").find(sn)?.value
-        val am = Regex("""(الصبح|صباحا|الفجر)""").containsMatchIn(sn)
+        val pm = Regex("""(الضهر|الظهر|العصر|المغرب|بالليل|بليل|الليل|مساء|العشا|\bpm\b|in the evening|at night)""").find(sn)?.value
+        val am = Regex("""(الصبح|صباحا|الفجر|\bam\b|in the morning)""").containsMatchIn(sn)
         var time: LocalTime? = hourRx.find(sn)?.let { m ->
             var h = m.groupValues[1].toInt()
             var min = m.groupValues[2].toIntOrNull() ?: 0

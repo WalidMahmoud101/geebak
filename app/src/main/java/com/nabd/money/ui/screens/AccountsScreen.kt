@@ -2,6 +2,7 @@ package com.nabd.money.ui.screens
 
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.foundation.background
@@ -31,7 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
+import com.nabd.money.ui.i18n.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -262,7 +263,7 @@ internal fun InstitutionCard(
                     color = if (inst.countedCount > 0) NabdColors.Mint else NabdColors.TextFaint
                 )
             }
-            if (single) Icon(Icons.Rounded.ChevronLeft, null, tint = NabdColors.TextFaint, modifier = Modifier.size(20.dp))
+            if (single) Icon(if (com.nabd.money.ui.i18n.Language.current == "en") Icons.Rounded.ChevronRight else Icons.Rounded.ChevronLeft, null, tint = NabdColors.TextFaint, modifier = Modifier.size(20.dp))
         }
         // بنك بحساب واحد: الإجمالي فوق كفاية، إلا لو محتاج رصيده
         val showRows = inst.accounts.size > 1 || NetWorth.exclusion(first, egp(first)) == Exclusion.UNKNOWN

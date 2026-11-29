@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BusinessCenter
 import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Inventory2
@@ -38,7 +39,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.nabd.money.ui.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -210,7 +211,7 @@ fun HomeScreen(
             }
         }
 
-        item { SectionHeader("حسابات ${Dates.MONTHS[YearMonth.now().monthValue - 1]}", "التقارير") { onNavigate(4) } }
+        item { SectionHeader("حسابات ${Dates.monthName(YearMonth.now().monthValue)}", "التقارير") { onNavigate(4) } }
         item {
             MonthBoxes(month, vm::txnEgp) { f -> vm.setFilter(f); onNavigate(1) }
         }
@@ -318,7 +319,9 @@ private fun BalanceCard(total: Double, counted: Int, pending: Int, onDetails: ()
                 }
             }
             Text(
-                if (pending > 0) "من $counted حساب • $pending محتاج رصيده" else "من $counted حساب مؤكد",
+                if (com.nabd.money.ui.i18n.Language.current == "en") {
+                    if (pending > 0) "$counted confirmed accounts • $pending need balances" else "$counted confirmed accounts"
+                } else if (pending > 0) "من $counted حساب • $pending محتاج رصيده" else "من $counted حساب مؤكد",
                 style = MaterialTheme.typography.labelSmall,
                 color = if (pending > 0) Color(0xFFFFE08A) else onCard.copy(alpha = 0.7f)
             )
@@ -331,7 +334,7 @@ private fun BalanceCard(total: Double, counted: Int, pending: Int, onDetails: ()
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("التفاصيل", style = MaterialTheme.typography.labelMedium, color = onCard.copy(alpha = 0.8f))
-            Icon(Icons.Rounded.ChevronLeft, null, tint = onCard.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
+            Icon(if (com.nabd.money.ui.i18n.Language.current == "en") Icons.Rounded.ChevronRight else Icons.Rounded.ChevronLeft, null, tint = onCard.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -368,7 +371,7 @@ private fun StockCard(total: Int, out: Int, onClick: () -> Unit) {
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
-            Icon(Icons.Rounded.ChevronLeft, null, tint = NabdColors.TextFaint, modifier = Modifier.size(18.dp))
+            Icon(if (com.nabd.money.ui.i18n.Language.current == "en") Icons.Rounded.ChevronRight else Icons.Rounded.ChevronLeft, null, tint = NabdColors.TextFaint, modifier = Modifier.size(18.dp))
         }
     }
 }

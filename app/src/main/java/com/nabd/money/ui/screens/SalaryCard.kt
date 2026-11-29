@@ -20,7 +20,8 @@ import androidx.compose.material.icons.rounded.Paid
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import com.nabd.money.ui.i18n.Text
+import com.nabd.money.ui.i18n.Language
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -69,7 +70,11 @@ fun SalaryCard(cfg: SalaryConfig, onClick: () -> Unit) {
                 val sub = when {
                     !cfg.enabled -> "اكتب اسم الشركة، والباقي عليّا"
                     st == null -> "الوكيل هيتعلم الميعاد أول ما التحويل يوصل"
-                    else -> buildString {
+                    else -> if (Language.current == "en") buildString {
+                        append("From ${cfg.payer} • payday ${st.payday}")
+                        if (cfg.fixedDay == 0) append(" (learned automatically)")
+                        if (st.lastAmount > 0) append(" • last salary ${Money.fmt(st.lastAmount, decimals = false)}")
+                    } else buildString {
                         append("من ${cfg.payer} • يوم ${st.payday}")
                         if (cfg.fixedDay == 0) append(" (اتعلمه لوحده)")
                         if (st.lastAmount > 0) append(" • آخر مرتب ${Money.fmt(st.lastAmount, decimals = false)}")

@@ -50,7 +50,7 @@ object Money {
         val s = if (neg) "−" else sign
         val n = if (neg) -v else v
         return when (val c = currency.uppercase()) {
-            "EGP" -> "$LRI$s${f.format(n)}$PDI ج.م"
+            "EGP" -> if (com.nabd.money.ui.i18n.Language.current == "en") "$LRI$s${f.format(n)} EGP$PDI" else "$LRI$s${f.format(n)}$PDI ج.م"
             "USD" -> "$LRI$s\$${f.format(n)}$PDI"
             "EUR" -> "$LRI$s€${f.format(n)}$PDI"
             "GBP" -> "$LRI$s£${f.format(n)}$PDI"

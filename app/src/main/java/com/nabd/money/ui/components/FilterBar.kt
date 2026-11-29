@@ -45,7 +45,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import com.nabd.money.ui.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberDateRangePickerState
@@ -109,7 +109,7 @@ fun FilterBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = { onChange(filter.shift(-1)) }, enabled = filter.period != Period.ALL) {
-                    Icon(Icons.Rounded.ChevronRight, "اللي قبلها", tint = NabdColors.TextDim)
+                    Icon(if (com.nabd.money.ui.i18n.Language.current == "en") Icons.Rounded.ChevronLeft else Icons.Rounded.ChevronRight, "اللي قبلها", tint = NabdColors.TextDim)
                 }
                 Text(
                     filter.periodLabel(),
@@ -124,7 +124,7 @@ fun FilterBar(
                 )
                 val canNext = filter.shift(1) != filter
                 IconButton(onClick = { onChange(filter.shift(1)) }, enabled = canNext) {
-                    Icon(Icons.Rounded.ChevronLeft, "اللي بعدها", tint = if (canNext) NabdColors.TextDim else NabdColors.Stroke)
+                    Icon(if (com.nabd.money.ui.i18n.Language.current == "en") Icons.Rounded.ChevronRight else Icons.Rounded.ChevronLeft, "اللي بعدها", tint = if (canNext) NabdColors.TextDim else NabdColors.Stroke)
                 }
             }
             // زرار فلترة واحد
@@ -355,7 +355,7 @@ private fun PeriodSheet(filter: TxnFilter, onDismiss: () -> Unit, onPick: (TxnFi
                 (0 until 12).map { YearMonth.from(today).minusMonths(it.toLong()) }.forEach { ym ->
                     val sel = (filter.period == Period.MONTH && filter.month == ym) || (filter.period == Period.THIS_MONTH && ym == YearMonth.from(today))
                     SelectChip(
-                        Dates.MONTHS[ym.monthValue - 1] + if (ym.year != today.year) " ${ym.year}" else "",
+                        Dates.monthName(ym.monthValue) + if (ym.year != today.year) " ${ym.year}" else "",
                         sel, NabdColors.Cyan
                     ) { onPick(filter.copy(period = Period.MONTH, month = ym)) }
                 }

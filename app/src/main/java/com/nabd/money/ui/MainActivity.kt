@@ -43,7 +43,7 @@ import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import com.nabd.money.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -95,6 +95,7 @@ class MainActivity : ComponentActivity() {
         val settings = (application as com.nabd.money.NabdApp).settings
         setContent {
             val mode by settings.themeMode.collectAsStateWithLifecycle()
+            val language by settings.language.collectAsStateWithLifecycle()
             NabdTheme(mode) {
                 val dark = NabdColors.isDark
                 DisposableEffect(dark) {
@@ -103,7 +104,7 @@ class MainActivity : ComponentActivity() {
                     enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                     onDispose { }
                 }
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                CompositionLocalProvider(LocalLayoutDirection provides if (language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr) {
                     NabdRoot()
                 }
             }
@@ -193,7 +194,7 @@ fun NabdRoot(vm: AppViewModel = viewModel()) {
         if (voiceAutoSave && drafts.isNotEmpty()) {
             vm.saveDrafts(drafts)
             val total = Money.fmt(drafts.sumOf { it.amount }, drafts.first().currency)
-            Toast.makeText(ctx, "اتسجل ${drafts.size} عملية • $total", Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, com.nabd.money.ui.i18n.Language.translate("اتسجل ${drafts.size} عملية • $total"), Toast.LENGTH_LONG).show()
         } else {
             voiceError = null
             voiceText = best
@@ -202,10 +203,10 @@ fun NabdRoot(vm: AppViewModel = viewModel()) {
     val startVoice: () -> Unit = {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-EG")
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar-EG")
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (com.nabd.money.ui.i18n.Language.current == "en") "en-US" else "ar-EG")
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, if (com.nabd.money.ui.i18n.Language.current == "en") "en-US" else "ar-EG")
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-            .putExtra(RecognizerIntent.EXTRA_PROMPT, "قول المصروف… مثلاً: صرفت 200 جنيه بنزين للعربية")
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, com.nabd.money.ui.i18n.Language.translate("قول المصروف… مثلاً: صرفت 200 جنيه بنزين للعربية"))
         try {
             voiceLauncher.launch(intent)
         } catch (_: ActivityNotFoundException) {
@@ -270,7 +271,7 @@ fun NabdRoot(vm: AppViewModel = viewModel()) {
             onSave = { drafts ->
                 vm.saveDrafts(drafts)
                 voiceText = null
-                Toast.makeText(ctx, "اتسجل ${drafts.size} عملية", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, com.nabd.money.ui.i18n.Language.translate("اتسجل ${drafts.size} عملية"), Toast.LENGTH_SHORT).show()
             },
             onDismiss = { voiceText = null },
         )

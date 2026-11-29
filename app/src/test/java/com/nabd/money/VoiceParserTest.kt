@@ -49,6 +49,20 @@ class VoiceParserTest {
     }
 
     @Test
+    fun englishExpenseAndSalary() {
+        val expense = VoiceParser.parse("I spent 200 EGP on fuel for my car yesterday", accounts, now).single()
+        assertEquals(200.0, expense.amount, 0.0)
+        assertEquals(Direction.OUT, expense.direction)
+        assertEquals(Purpose.CAR, expense.purpose)
+        assertEquals(26, Dates.toLocal(expense.timestamp).dayOfMonth)
+
+        val salary = VoiceParser.parse("I received my salary 15000 EGP", accounts, now).single()
+        assertEquals(15000.0, salary.amount, 0.0)
+        assertEquals(Direction.IN, salary.direction)
+        assertEquals("مرتب", salary.category)
+    }
+
+    @Test
     fun electricityBill() {
         val d = VoiceParser.parse("دفعت فاتورة الكهربا 350", accounts, now).single()
         assertEquals(350.0, d.amount, 0.0)

@@ -47,7 +47,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
+import com.nabd.money.ui.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
@@ -228,7 +228,7 @@ fun AddTxnSheet(
             Label("إمتى؟")
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PillButton(
-                    "${date.dayOfMonth} ${Dates.MONTHS[date.monthValue - 1]} ${date.year}",
+                    "${date.dayOfMonth} ${Dates.monthName(date.monthValue)} ${date.year}",
                     Icons.Rounded.CalendarMonth, NabdColors.Text, Modifier.weight(1f)
                 ) { pickDate = true }
                 val ts = LocalDateTime.of(date, time).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -837,6 +837,12 @@ fun SettingsDialog(vm: AppViewModel, onDismiss: () -> Unit) {
                     com.nabd.money.ui.theme.ThemeMode.entries.forEach { m ->
                         SelectChip(m.ar, m == mode) { vm.setTheme(m) }
                     }
+                }
+                Text("اللغة", style = MaterialTheme.typography.labelLarge, color = NabdColors.TextDim)
+                val language by s.language.collectAsState()
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SelectChip("العربية / Arabic", language == "ar") { s.setLanguage("ar") }
+                    SelectChip("English", language == "en") { s.setLanguage("en") }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("إشعار مع كل عملية ملتقطة", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)

@@ -133,6 +133,16 @@ class Settings(context: Context) {
         sp.edit().putString("theme", m.name).apply()
     }
 
+    private val _language = MutableStateFlow(sp.getString("language", "ar") ?: "ar")
+    val language: StateFlow<String> = _language
+
+    fun setLanguage(value: String) {
+        require(value == "ar" || value == "en")
+        _language.value = value
+        com.nabd.money.ui.i18n.Language.current = value
+        sp.edit().putString("language", value).apply()
+    }
+
     private val _saved = MutableStateFlow(FilterCodec.decode(sp.getString("saved_filters", null)))
     val savedFilters: StateFlow<List<SavedFilter>> = _saved
 
@@ -146,6 +156,7 @@ class Settings(context: Context) {
     val taxonomy: StateFlow<UserTaxonomy> = _taxonomy
 
     init {
+        com.nabd.money.ui.i18n.Language.current = _language.value
         loadFx()
         com.nabd.money.util.Money.rate = _usdRate.value
         com.nabd.money.util.Money.mode = sp.getString("display_currency", "AUTO")!!
@@ -241,6 +252,8 @@ class Settings(context: Context) {
         _gold.value = readGold()
         _theme.value = runCatching { com.nabd.money.ui.theme.ThemeMode.valueOf(sp.getString("theme", "SYSTEM")!!) }
             .getOrDefault(com.nabd.money.ui.theme.ThemeMode.SYSTEM)
+        _language.value = sp.getString("language", "ar") ?: "ar"
+        com.nabd.money.ui.i18n.Language.current = _language.value
         _saved.value = FilterCodec.decode(sp.getString("saved_filters", null))
         _taxonomy.value = UserTaxonomy.decode(sp.getString("taxonomy", null))
         com.nabd.money.agents.Categorizer.user = _taxonomy.value

@@ -23,7 +23,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.nabd.money.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -429,7 +429,7 @@ private fun chartBuckets(out: List<Txn>, from: LocalDate, to: LocalDate, egp: (T
     val days = ChronoUnit.DAYS.between(from, to).toInt() + 1
     val today = LocalDate.now()
     fun dateOf(t: Txn) = Dates.toLocal(t.timestamp).toLocalDate()
-    fun short(d: LocalDate) = "${d.dayOfMonth} ${Dates.MONTHS[d.monthValue - 1]}"
+    fun short(d: LocalDate) = "${d.dayOfMonth} ${Dates.monthName(d.monthValue)}"
     return when {
         days <= 31 -> {
             val v = FloatArray(days)

@@ -35,26 +35,28 @@ object Notifier {
     }
 
     fun capture(ctx: Context, t: Txn, account: Account) {
+        val english = com.nabd.money.ui.i18n.Language.current == "en"
         val agent = AgentRegistry.byId(t.agentId)?.name ?: "جيبك"
-        val verb = if (t.direction == Direction.OUT) "اتخصم" else "اتضاف"
+        val verb = if (english) (if (t.direction == Direction.OUT) "Charged" else "Received") else (if (t.direction == Direction.OUT) "اتخصم" else "اتضاف")
         val title = "$verb ${Money.fmt(t.amount, t.currency)} • ${account.name}"
         val rest = Money.fmt(account.balance, account.currency)
         val body = buildString {
             t.merchant?.let { append("$it • ") }
-            append("${t.purpose.ar} / ${t.category}")
-            append("\nالباقي: $rest")
-            if (!account.balanceKnown) append(" (تقديري)")
-            append("\nالتقطها: $agent")
+            append("${com.nabd.money.ui.i18n.Language.translate(t.purpose.ar)} / ${com.nabd.money.ui.i18n.Language.translate(t.category)}")
+            append(if (english) "\nRemaining: $rest" else "\nالباقي: $rest")
+            if (!account.balanceKnown) append(if (english) " (estimated)" else " (تقديري)")
+            append(if (english) "\nCaptured by: ${com.nabd.money.ui.i18n.Language.translate(agent)}" else "\nالتقطها: $agent")
         }
         post(ctx, CH_CAPTURE, (t.id % Int.MAX_VALUE).toInt(), title, body)
     }
 
     fun insight(ctx: Context, i: Insight) {
-        post(ctx, CH_ALERTS, 100_000 + (i.dedupKey.hashCode() and 0xFFFF), i.title, i.body)
+        post(ctx, CH_ALERTS, 100_000 + (i.dedupKey.hashCode() and 0xFFFF), com.nabd.money.ui.i18n.Language.translate(i.title), com.nabd.money.ui.i18n.Language.translate(i.body))
     }
 
     fun update(ctx: Context, name: String, notes: String) {
-        post(ctx, CH_ALERTS, 98, "تحديث جديد: $name", notes.ifBlank { "افتح جيبك ودوس \"نزّل وثبّت\"." })
+        val english = com.nabd.money.ui.i18n.Language.current == "en"
+        post(ctx, CH_ALERTS, 98, if (english) "Update available: $name" else "تحديث جديد: $name", notes.ifBlank { if (english) "Open Geebak and tap Download and install." else "افتح جيبك ودوس \"نزّل وثبّت\"." })
     }
 
     fun news(ctx: Context, title: String, body: String) {
