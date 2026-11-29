@@ -36,11 +36,33 @@ class AgentEngine(
 
     suspend fun ingest(m: RawMessage, notify: Boolean = true): Txn? = mutex.withLock { ingestLocked(m, notify) }
 
+    /** Keep InstaPay payment requests visible without treating money that has not moved as income or expense. */
+    suspend fun captureInstaPayRequest(m: RawMessage, notify: Boolean = true): Boolean = mutex.withLock {
+        if (m.channel != TxnSource.NOTIFICATION || m.sender != INSTAPAY_PACKAGE ||
+            !settings.isEnabled("instapay") || m.timestamp < settings.ignoreBefore) return@withLock false
+        val kind = InstaPayRequest.pending("${m.title}\n${m.text}") ?: return@withLock false
+        val title = when (kind) {
+            InstaPayRequest.Kind.SENT -> "طلب تحصيل أرسلته عبر InstaPay"
+            InstaPayRequest.Kind.RECEIVED -> "طلب دفع وصلك عبر InstaPay"
+            InstaPayRequest.Kind.UNKNOWN -> "طلب دفع من InstaPay"
+        }
+        val body = m.text.trim().take(300)
+        emit(Insight(
+            agentId = "instapay", title = title, body = body,
+            severity = 1, timestamp = m.timestamp,
+            dedupKey = "instapay_request|${m.text.trim().hashCode()}|${m.timestamp / 600_000}",
+        ), notify)
+        true
+    }
+
     private suspend fun ingestLocked(m: RawMessage, notify: Boolean): Txn? {
         // بعد "ابدأ من جديد" الرسائل القديمة ماترجعش
         if (m.timestamp < settings.ignoreBefore) return null
         val agent = AgentRegistry.sources.firstOrNull { settings.isEnabled(it.id) && it.matches(m) } ?: return null
-        val p = agent.parse(m) ?: return null
+        if (agent.id == "instapay" && InstaPayRequest.pending("${m.title}\n${m.text}") != null) return null
+        val parsed = agent.parse(m) ?: return null
+        val p = if (agent.id == "instapay" && InstaPayRequest.paidToYou("${m.title}\n${m.text}"))
+            parsed.copy(direction = Direction.IN) else parsed
         val account = resolveAccount(agent, m, p)
 
         val amount = p.amount
@@ -908,6 +930,7 @@ class AgentEngine(
     private fun now() = System.currentTimeMillis()
 
     companion object {
+        private const val INSTAPAY_PACKAGE = "com.egyptianbanks.instapay"
         const val CASH_KEY = "cash"
         const val SALARY_CATEGORY = "مرتب"
         const val REFUND_CATEGORY = "استرداد مصاريف الشركة"

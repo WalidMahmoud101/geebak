@@ -1,2 +1,2 @@
-- تصحيح كلمة حالة تنزيل التحديث في الواجهة الإنجليزية لتظهر «Downloading» مع نسبة التحميل.
-- Fixed the update progress label in English: it now reads “Downloading” with the progress percentage.
+- تنبيهات لطلبات الدفع والتحصيل الواردة والصادرة من InstaPay. يضاف المبلغ للدخل عند تأكيد وصوله.
+- Geebak now alerts you to incoming and outgoing InstaPay payment requests and records income when receipt is confirmed.

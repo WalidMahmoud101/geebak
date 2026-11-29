@@ -55,14 +55,16 @@ class NotificationCatcher : NotificationListenerService() {
         val app = application as NabdApp
         scope.launch {
             for (candidate in candidates) {
-                val saved = app.engine.ingest(RawMessage(
+                val message = RawMessage(
                     channel = TxnSource.NOTIFICATION,
                     sender = pkg,
                     appLabel = label,
                     title = candidate.title,
                     text = candidate.text,
                     timestamp = sbn.postTime,
-                ))
+                )
+                if (pkg == INSTAPAY_PACKAGE && app.engine.captureInstaPayRequest(message)) break
+                val saved = app.engine.ingest(message)
                 if (saved != null) break
             }
         }

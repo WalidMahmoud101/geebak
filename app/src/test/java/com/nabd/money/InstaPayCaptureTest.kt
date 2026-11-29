@@ -17,6 +17,38 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class InstaPayCaptureTest {
     @Test
+    fun paymentRequestsNotifyButDoNotMoveMoneyUntilItArrives() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<NabdApp>()
+        app.startupJob?.join()
+        val timestamp = System.currentTimeMillis()
+        val sent = RawMessage(TxnSource.NOTIFICATION, "com.egyptianbanks.instapay", "InstaPay", "InstaPay",
+            "Your collect request for 1000.00 EGP has been sent to sayed2289@instapay", timestamp)
+        val receivedRequest = sent.copy(text = "You have received a payment request for 500.00 EGP from someone@instapay", timestamp = timestamp + 1)
+
+        assertEquals(true, app.engine.captureInstaPayRequest(sent, notify = false))
+        assertNull(app.engine.ingest(sent, notify = false))
+        assertEquals(true, app.engine.captureInstaPayRequest(receivedRequest, notify = false))
+        assertNull(app.engine.ingest(receivedRequest, notify = false))
+        assertEquals(0, app.db.dao().allTxnsOnce().size)
+        assertEquals(true, app.engine.captureInstaPayRequest(receivedRequest, notify = false))
+        assertEquals(setOf("طلب تحصيل أرسلته عبر InstaPay", "طلب دفع وصلك عبر InstaPay"),
+            app.db.dao().insightsOnce().map { it.title }.toSet())
+
+        val paid = sent.copy(text = "You have received 1000.00 EGP from sayed2289@instapay", timestamp = timestamp + 2)
+        assertEquals(false, app.engine.captureInstaPayRequest(paid, notify = false))
+        assertEquals(Direction.IN, app.engine.ingest(paid, notify = false)?.direction)
+        assertEquals(1, app.db.dao().allTxnsOnce().size)
+
+        val paidWithRequestTitle = paid.copy(title = "Payment request", timestamp = timestamp + 3)
+        assertEquals(false, app.engine.captureInstaPayRequest(paidWithRequestTitle, notify = false))
+
+        val laterPaidRequest = sent.copy(text = "Your collect request for 750.00 EGP has been paid", timestamp = timestamp + 4)
+        assertEquals(false, app.engine.captureInstaPayRequest(laterPaidRequest, notify = false))
+        assertEquals(Direction.IN, app.engine.ingest(laterPaidRequest, notify = false)?.direction)
+        assertEquals(2, app.db.dao().allTxnsOnce().size)
+    }
+
+    @Test
     fun recordsInstaPayAlertWithoutBankSms() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<NabdApp>()
         app.startupJob?.join()
