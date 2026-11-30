@@ -107,6 +107,7 @@ val licenseItems = listOf(
 private data class Feature(val icon: ImageVector, val color: Color, val title: String, val body: String)
 
 private val features = listOf(
+    Feature(Icons.Rounded.PieChart, Color(0xFF4C7BE0), "أيقونة الشاشة الرئيسية", "غيّر خلفية أيقونة جيبك من الإعدادات."),
     Feature(Icons.Rounded.PieChart, Color(0xFF2F9E7E), "ثيمات جيبك", "27 اختيار للمظهر، منها 24 ثيم بالألوان مع درجات فاتحة وداكنة."),
     Feature(Icons.Rounded.AccountBalanceWallet, Color(0xFF2F9E7E), "طلبات InstaPay", "تابع الطلبات الواردة والصادرة، واسترجع المحذوف أو احذفه نهائيًا. الدفع المؤكد يظهر في العمليات."),
     Feature(Icons.Rounded.Sms, Color(0xFF2F9E7E), "سجل التنبيهات والأصوات", "افتح سجل التنبيهات من الجرس، واختار النغمة ومستوى صوتها والاهتزاز من الإعدادات."),

@@ -864,6 +864,38 @@ fun SettingsDialog(vm: AppViewModel, onDismiss: () -> Unit) {
                         }
                     }
                 }
+                var iconsExpanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                var launcherIcon by remember { mutableStateOf(com.nabd.money.ui.LauncherIcon.current(toneContext)) }
+                TextButton(onClick = { iconsExpanded = !iconsExpanded }, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("أيقونة الشاشة الرئيسية", style = MaterialTheme.typography.titleSmall)
+                        Text(launcherIcon.label, color = NabdColors.TextDim)
+                    }
+                    Text(if (iconsExpanded) "إخفاء" else "تعديل")
+                }
+                if (iconsExpanded) {
+                    com.nabd.money.ui.LauncherIcon.entries.chunked(2).forEach { pair ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            pair.forEach { icon ->
+                                TextButton(onClick = {
+                                    if (icon != launcherIcon) {
+                                        icon.apply(toneContext)
+                                        launcherIcon = icon
+                                    }
+                                }, modifier = Modifier.weight(1f)) {
+                                    androidx.compose.foundation.Image(
+                                        painter = androidx.compose.ui.res.painterResource(com.nabd.money.R.drawable.ic_launcher_foreground),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(32.dp).clip(RoundedCornerShape(9.dp))
+                                            .background(androidx.compose.ui.res.colorResource(icon.background)),
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(icon.label, color = if (launcherIcon == icon) NabdColors.Mint else NabdColors.Text)
+                                }
+                            }
+                        }
+                    }
+                }
                 Text("اللغة", style = MaterialTheme.typography.labelLarge, color = NabdColors.TextDim)
                 val language by s.language.collectAsState()
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

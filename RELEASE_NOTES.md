@@ -1,2 +1,2 @@
-- 24 ثيم بالألوان مع درجات فاتحة وداكنة، وتحديث صفحة «عن جيبك» بالمزايا الحالية.
-- Added 24 light and dark color themes and updated About with current features.
+- اختار خلفية أيقونة جيبك على الشاشة الرئيسية من سبعة ألوان.
+- Choose from seven backgrounds for the Geebak launcher icon.

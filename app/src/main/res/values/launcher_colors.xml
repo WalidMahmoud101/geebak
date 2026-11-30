@@ -1,0 +1,8 @@
+<resources>
+    <color name="launcher_ocean">#19476C</color>
+    <color name="launcher_slate">#394653</color>
+    <color name="launcher_plum">#593B60</color>
+    <color name="launcher_copper">#874627</color>
+    <color name="launcher_olive">#48562E</color>
+    <color name="launcher_midnight">#222B46</color>
+</resources>
