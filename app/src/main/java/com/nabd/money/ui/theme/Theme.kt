@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -136,16 +137,57 @@ private val typography = Typography(
     labelSmall = style(10, FontWeight.Medium),
 )
 
-enum class ThemeMode(val ar: String) { SYSTEM("تلقائي"), LIGHT("فاتح"), DARK("داكن") }
+enum class ThemeMode(val ar: String, val dark: Boolean? = null, val accent: Color? = null) {
+    SYSTEM("تلقائي"),
+    LIGHT("فاتح", false),
+    DARK("داكن", true),
+    OCEAN_LIGHT("المحيط فاتح", false, Color(0xFF215C99)),
+    OCEAN_DARK("المحيط داكن", true, Color(0xFF89BFFF)),
+    TEAL_LIGHT("فيروز فاتح", false, Color(0xFF126D6E)),
+    TEAL_DARK("فيروز داكن", true, Color(0xFF72D7D1)),
+    JADE_LIGHT("اليشم فاتح", false, Color(0xFF246745)),
+    JADE_DARK("اليشم داكن", true, Color(0xFF8CDBAE)),
+    OLIVE_LIGHT("زيتوني فاتح", false, Color(0xFF546524)),
+    OLIVE_DARK("زيتوني داكن", true, Color(0xFFBECF83)),
+    AMBER_LIGHT("كهرمان فاتح", false, Color(0xFF8A5213)),
+    AMBER_DARK("كهرمان داكن", true, Color(0xFFF5C47C)),
+    COPPER_LIGHT("نحاسي فاتح", false, Color(0xFF934523)),
+    COPPER_DARK("نحاسي داكن", true, Color(0xFFFFAC87)),
+    ROSE_LIGHT("وردي هادي فاتح", false, Color(0xFF964467)),
+    ROSE_DARK("وردي هادي داكن", true, Color(0xFFF0A3C5)),
+    PLUM_LIGHT("برقوقي فاتح", false, Color(0xFF79407F)),
+    PLUM_DARK("برقوقي داكن", true, Color(0xFFE4A8E9)),
+    IRIS_LIGHT("آيرس فاتح", false, Color(0xFF55469D)),
+    IRIS_DARK("آيرس داكن", true, Color(0xFFBFB2FF)),
+    SLATE_LIGHT("رمادي مزرق فاتح", false, Color(0xFF465A70)),
+    SLATE_DARK("رمادي مزرق داكن", true, Color(0xFFA9BED5)),
+    BERRY_LIGHT("توتي فاتح", false, Color(0xFF983D4F)),
+    BERRY_DARK("توتي داكن", true, Color(0xFFFFA3B0)),
+    COCOA_LIGHT("كاكاو فاتح", false, Color(0xFF765141)),
+    COCOA_DARK("كاكاو داكن", true, Color(0xFFD8B29D));
+
+    fun palette(systemDark: Boolean): Palette {
+        val base = if (dark ?: systemDark) DarkPalette else LightPalette
+        val brand = accent ?: return base
+        val tint = if (base.isDark) 0.09f else 0.05f
+        return base.copy(
+            bg = lerp(base.bg, brand, tint),
+            surface = lerp(base.surface, brand, tint * 0.65f),
+            surfaceHigh = lerp(base.surfaceHigh, brand, tint),
+            surfaceTop = lerp(base.surfaceTop, brand, tint * 1.25f),
+            stroke = lerp(base.stroke, brand, tint * 1.4f),
+            mint = brand,
+            hero = if (base.isDark) listOf(lerp(base.bg, brand, 0.23f), lerp(base.bg, brand, 0.12f))
+                else listOf(brand, lerp(brand, Color.Black, 0.26f)),
+            onBrand = if (base.isDark) base.bg else Color.White,
+        )
+    }
+}
 
 @Composable
 fun NabdTheme(mode: ThemeMode, content: @Composable () -> Unit) {
-    val dark = when (mode) {
-        ThemeMode.SYSTEM -> isSystemInDarkTheme()
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
-    }
-    val p = if (dark) DarkPalette else LightPalette
+    val p = mode.palette(isSystemInDarkTheme())
+    val dark = p.isDark
     SideEffect { NabdColors.palette = p }
     NabdColors.palette = p
     val scheme = if (dark) {

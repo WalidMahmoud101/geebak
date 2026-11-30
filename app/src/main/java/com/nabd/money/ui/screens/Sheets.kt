@@ -839,11 +839,29 @@ fun SettingsDialog(vm: AppViewModel, onDismiss: () -> Unit) {
                         SelectChip(label, Money.mode == k) { s.displayCurrency = k }
                     }
                 }
-                Text("الشكل", style = MaterialTheme.typography.labelLarge, color = NabdColors.TextDim)
                 val mode by vm.themeMode.collectAsState()
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    com.nabd.money.ui.theme.ThemeMode.entries.forEach { m ->
-                        SelectChip(m.ar, m == mode) { vm.setTheme(m) }
+                var themesExpanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+                TextButton(onClick = { themesExpanded = !themesExpanded }, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("ثيمات جيبك", style = MaterialTheme.typography.titleSmall)
+                        Text(mode.ar, color = NabdColors.TextDim)
+                    }
+                    Text(if (themesExpanded) "إخفاء" else "تعديل")
+                }
+                if (themesExpanded) {
+                    com.nabd.money.ui.theme.ThemeMode.entries.chunked(2).forEach { pair ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            pair.forEach { choice ->
+                                val colors = choice.palette(systemDark)
+                                TextButton(onClick = { vm.setTheme(choice) }, modifier = Modifier.weight(1f)) {
+                                    Text("●", color = colors.mint)
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(choice.ar, color = if (mode == choice) NabdColors.Mint else NabdColors.Text)
+                                    if (mode == choice) Text("✓", color = NabdColors.Mint)
+                                }
+                            }
+                        }
                     }
                 }
                 Text("اللغة", style = MaterialTheme.typography.labelLarge, color = NabdColors.TextDim)

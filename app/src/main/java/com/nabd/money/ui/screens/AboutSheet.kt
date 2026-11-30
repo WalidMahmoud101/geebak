@@ -107,6 +107,11 @@ val licenseItems = listOf(
 private data class Feature(val icon: ImageVector, val color: Color, val title: String, val body: String)
 
 private val features = listOf(
+    Feature(Icons.Rounded.PieChart, Color(0xFF2F9E7E), "ثيمات جيبك", "27 اختيار للمظهر، منها 24 ثيم بالألوان مع درجات فاتحة وداكنة."),
+    Feature(Icons.Rounded.AccountBalanceWallet, Color(0xFF2F9E7E), "طلبات InstaPay", "تابع الطلبات الواردة والصادرة، واسترجع المحذوف أو احذفه نهائيًا. الدفع المؤكد يظهر في العمليات."),
+    Feature(Icons.Rounded.Sms, Color(0xFF2F9E7E), "سجل التنبيهات والأصوات", "افتح سجل التنبيهات من الجرس، واختار النغمة ومستوى صوتها والاهتزاز من الإعدادات."),
+    Feature(Icons.Rounded.CloudDone, Color(0xFF2F9E7E), "مراجعة الرسائل والأرصدة", "راجع الرسائل وإشعارات التطبيقات المتاحة، وصحّح العمليات والأرصدة بالقروش، بما فيها Vodafone Cash."),
+    Feature(Icons.Rounded.Mic, Color(0xFF2F9E7E), "عربي وإنجليزي", "اختار لغة الواجهة من الإعدادات وسجّل عملياتك بالصوت بالعربي أو الإنجليزي."),
     Feature(Icons.Rounded.Sms, Color(0xFF2F9E7E), "بيسجّل لوحده", "بيقرا رسايل البنك والمحافظ وإشعارات InstaPay وBinance وغيرهم، ويطلّع اتخصم كام والباقي كام. ويتجاهل الأكواد السرية والإعلانات."),
     Feature(Icons.Rounded.AccountBalanceWallet, Color(0xFF4C7BE0), "كل حساباتك", "إجمالي فلوسك وإجمالي كل بنك ومحفظة وكارت. وتضيف Binance وVisa وغيرهم بإيدك، والكاش (جيبك) حساب حقيقي."),
     Feature(Icons.Rounded.BusinessCenter, Color(0xFF2E9BC9), "مصاريف الشركة والعهدة", "اللي دفعته للشغل، وفلوس الشركة اللي معاك، والصافي بينكم. وفاتورة PDF باسم جيبك وملف Excel للمحاسب."),

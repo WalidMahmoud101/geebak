@@ -1,2 +1,2 @@
-- تحديث نغمة «شخرة (تجريبية)» بمقطع مدته ٣ ثوانٍ.
-- Updated the optional experimental Snore tone with a three-second clip.
+- 24 ثيم بالألوان مع درجات فاتحة وداكنة، وتحديث صفحة «عن جيبك» بالمزايا الحالية.
+- Added 24 light and dark color themes and updated About with current features.
