@@ -349,6 +349,14 @@ class StockTest {
         SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
             db.execSQL("DROP TABLE stock_items")
             db.execSQL("DROP TABLE stock_prices")
+            db.execSQL("DROP TABLE transactions")
+            db.execSQL("CREATE TABLE `transactions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `accountId` INTEGER, `amount` REAL NOT NULL, `currency` TEXT NOT NULL, `direction` TEXT NOT NULL, `balanceAfter` REAL, `merchant` TEXT, `category` TEXT NOT NULL, `purpose` TEXT NOT NULL, `timestamp` INTEGER NOT NULL, `source` TEXT NOT NULL, `agentId` TEXT NOT NULL, `rawText` TEXT, `note` TEXT, `fingerprint` TEXT NOT NULL, `reimbursable` INTEGER NOT NULL, `reimbursedAt` INTEGER)")
+            db.execSQL("ALTER TABLE transactions ADD COLUMN excluded INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE transactions ADD COLUMN quantity INTEGER NOT NULL DEFAULT 1")
+            db.execSQL("ALTER TABLE transactions ADD COLUMN invoiceNo TEXT")
+            db.execSQL("CREATE INDEX `index_transactions_accountId` ON `transactions` (`accountId`)")
+            db.execSQL("CREATE INDEX `index_transactions_timestamp` ON `transactions` (`timestamp`)")
+            db.execSQL("CREATE UNIQUE INDEX `index_transactions_fingerprint` ON `transactions` (`fingerprint`)")
             db.execSQL("DROP TABLE insights")
             db.execSQL("CREATE TABLE `insights` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `agentId` TEXT NOT NULL, `title` TEXT NOT NULL, `body` TEXT NOT NULL, `severity` INTEGER NOT NULL, `timestamp` INTEGER NOT NULL, `dedupKey` TEXT NOT NULL, `read` INTEGER NOT NULL)")
             db.execSQL("CREATE UNIQUE INDEX `index_insights_dedupKey` ON `insights` (`dedupKey`)")
@@ -357,7 +365,7 @@ class StockTest {
             db.version = 5
         }
         val room = Room.databaseBuilder(ctx, NabdDatabase::class.java, "mig5.db")
-            .addMigrations(NabdDatabase.MIGRATION_5_6, NabdDatabase.MIGRATION_6_7, NabdDatabase.MIGRATION_7_8).allowMainThreadQueries().build()
+            .addMigrations(NabdDatabase.MIGRATION_5_6, NabdDatabase.MIGRATION_6_7, NabdDatabase.MIGRATION_7_8, NabdDatabase.MIGRATION_8_9).allowMainThreadQueries().build()
         val d = room.dao()
         assertEquals(6000.0, d.budgetsOnce().single().monthlyLimit, 0.0)
         assertEquals("NBD-1", d.invoicesOnce().single().number)

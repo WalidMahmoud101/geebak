@@ -1,2 +1,2 @@
-- اختار خلفية أيقونة جيبك على الشاشة الرئيسية من سبعة ألوان.
-- Choose from seven backgrounds for the Geebak launcher icon.
+- تعديل مبلغ العملية من سجل العمليات أو مصاريف الشركة.
+- Edit transaction amounts from Transactions or Company Expenses.

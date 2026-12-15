@@ -333,7 +333,7 @@ class AgentEngine(
                 dao.deleteTxn(t); removed++; continue
             }
             var u = if (t.source == TxnSource.NOTIFICATION) t.copy(balanceAfter = p.balance ?: t.balanceAfter) else t
-            if (abs(p.amount - t.amount) > 0.001 && p.currency.equals(t.currency, ignoreCase = true)) u = u.copy(amount = p.amount)
+            if (!t.amountEdited && abs(p.amount - t.amount) > 0.001 && p.currency.equals(t.currency, ignoreCase = true)) u = u.copy(amount = p.amount)
             if (p.direction != t.direction && !t.excluded) u = u.copy(direction = p.direction)
             if (t.merchant.isNullOrBlank() || garbageMerchant.containsMatchIn(t.merchant)) {
                 u = u.copy(merchant = p.merchant)
@@ -576,6 +576,26 @@ class AgentEngine(
             dao.updateAccount(account.copy(balance = account.balance + delta, updatedAt = now()))
         }
         realtimeInsights(txn.copy(id = id), notify = true)
+    }
+
+    suspend fun saveTxnDetails(proposed: Txn, quantity: Int?): Txn? = mutex.withLock {
+        val previous = dao.txnsByIds(listOf(proposed.id)).firstOrNull() ?: return@withLock null
+        val count = (quantity ?: previous.quantity).coerceIn(1, 9999)
+        val amountChanged = proposed.amount != previous.amount
+        val amount = if (amountChanged) proposed.amount else previous.amount / previous.quantity.coerceAtLeast(1) * count
+        if (!amount.isFinite() || amount <= 0) return@withLock null
+        val updated = proposed.copy(amount = amount, quantity = count, amountEdited = previous.amountEdited || amount != previous.amount)
+        val account = previous.accountId?.let { dao.account(it) }
+        if (account != null && !previous.excluded && (previous.source == TxnSource.MANUAL || !account.balanceKnown)) {
+            val delta = amount - previous.amount
+            val converted = Fx.convert(delta, previous.currency, account.currency, settings.usdRate.value)
+            if (converted != null && converted != 0.0) {
+                val signed = if (previous.direction == Direction.IN) converted else -converted
+                dao.updateAccount(account.copy(balance = account.balance + signed, updatedAt = now()))
+            }
+        }
+        dao.updateTxn(updated)
+        updated
     }
 
     /** تغيير كمية مصروف: سعر الوحدة بيفضل زي ما هو والإجمالي بيتغير، ورصيد الحساب اليدوي/التقديري بيتظبط بالفرق */

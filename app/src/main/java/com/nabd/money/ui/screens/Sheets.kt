@@ -399,6 +399,9 @@ fun EditTxnSheet(
     var company by remember { mutableStateOf(txn.reimbursable) }
     var counted by remember { mutableStateOf(!txn.excluded) }
     var qty by remember { mutableStateOf(txn.quantity.coerceAtLeast(1)) }
+    val originalAmount = java.math.BigDecimal.valueOf(txn.amount).stripTrailingZeros().toPlainString()
+    var amountText by remember(txn.id) { mutableStateOf(originalAmount) }
+    val editedAmount = Money.parseInput(amountText)?.takeIf { it.isFinite() && it > 0 }
     // دخل جاي من الشركة بيسدد مصاريف دفعتها: بيتقفل عليها وماببقاش دخل
     val wasRefund = txn.category == AgentEngine.REFUND_CATEGORY
     var refund by remember { mutableStateOf(wasRefund) }
@@ -447,6 +450,13 @@ fun EditTxnSheet(
                     Text("الباقي بعد العملية: ${Money.fmt(it, txn.currency)}", style = MaterialTheme.typography.labelMedium, color = NabdColors.Cyan)
                 }
             }
+            OutlinedTextField(
+                value = amountText, onValueChange = { amountText = it },
+                label = { Text(if (txn.quantity > 1 || qty > 1) "إجمالي المبلغ" else "المبلغ") },
+                suffix = { Text(txn.currency) }, isError = editedAmount == null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true, modifier = Modifier.fillMaxWidth(),
+            )
             txn.rawText?.let { raw ->
                 Text(
                     raw,
@@ -597,12 +607,14 @@ fun EditTxnSheet(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 GradientButton("حفظ", Modifier.weight(1f), Icons.Rounded.Check) {
+                    val amount = editedAmount ?: return@GradientButton
                     val kw = merchant.trim()
                     if (applyAll && kw.length >= 2 && changed) {
                         onRule(kw, category, purpose)
                     }
                     onSave(
                         txn.copy(
+                            amount = amount,
                             purpose = purpose, category = category,
                             merchant = merchant.trim().ifBlank { null }, note = note.trim().ifBlank { null },
                             reimbursable = company && out,

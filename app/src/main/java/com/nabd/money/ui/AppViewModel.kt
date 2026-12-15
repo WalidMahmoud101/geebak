@@ -630,17 +630,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun updateTxn(t: Txn, hide: Boolean? = null, quantity: Int? = null, settle: List<Long>? = null, role: String? = null) = viewModelScope.launch(Dispatchers.IO) {
         txnWrites.withLock {
-            dao.updateTxn(t)
-            if (quantity != null && quantity != t.quantity) engine.setQuantity(t.id, quantity)
+            val updated = engine.saveTxnDetails(t, quantity) ?: return@withLock
             // عهدة: فلوس الشركة اللي دخلتلك، أو اللي رديتها. مش دخل ولا مصروف، والرصيد الحقيقي مابيتغيرش
             if (role == "custody" || role == "return") {
                 val cat = if (role == "custody") com.nabd.money.agents.AgentEngine.CUSTODY_IN else com.nabd.money.agents.AgentEngine.CUSTODY_RETURN
-                dao.updateTxn(t.copy(category = cat, purpose = Purpose.WORK, excluded = true))
+                dao.updateTxn(updated.copy(category = cat, purpose = Purpose.WORK, excluded = true))
             } else if (role == "clear") {
-                dao.updateTxn(t.copy(category = if (t.direction == Direction.IN) "دخل" else "أخرى", excluded = false))
+                dao.updateTxn(updated.copy(category = if (t.direction == Direction.IN) "دخل" else "أخرى", excluded = false))
             } else if (settle != null) {
                 // استرداد حقيقي: الفلوس وصلت البنك فعلاً، فمفيش تغيير في رصيد الحساب
-                dao.updateTxn(t.copy(category = com.nabd.money.agents.AgentEngine.REFUND_CATEGORY, purpose = Purpose.WORK, excluded = true))
+                dao.updateTxn(updated.copy(category = com.nabd.money.agents.AgentEngine.REFUND_CATEGORY, purpose = Purpose.WORK, excluded = true))
                 if (settle.isNotEmpty()) dao.setReimbursed(settle, t.timestamp)
             } else if (hide != null) engine.setHidden(listOf(t.id), hide)
         }

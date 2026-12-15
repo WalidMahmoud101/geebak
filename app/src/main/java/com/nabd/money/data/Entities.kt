@@ -71,6 +71,7 @@ data class Txn(
     @ColumnInfo(defaultValue = "1") val quantity: Int = 1,
     /** رقم (أو أرقام مفصولة بفاصلة) الفواتير اللي العملية دخلت فيها، علشان البحث برقم الفاتورة */
     val invoiceNo: String? = null,
+    @ColumnInfo(defaultValue = "0") val amountEdited: Boolean = false,
 )
 
 /** فاتورة مصاريف شركة محفوظة: نسخة كاملة من بنودها وقت الإصدار، وتتفتح وتتطبع من جديد في أي وقت */
