@@ -3,6 +3,7 @@ import Foundation
 // Run from the repository root using ios/Tests/run.sh.
 @main struct Regression {
     static func main() throws {
+        try bilingualAndAndroidChecks()
         let old =
             #"{"magic":"geebak-ios-backup","format":1,"accounts":[{"id":1,"name":"Test","balance":90.01,"currency":"EGP"}],"transactions":[]}"#
         var v = try Ledger.decode(Data(old.utf8))
@@ -141,5 +142,96 @@ import Foundation
             invoice: true)
         precondition(example.range(of: Data("<f>SUM(E2:E2)</f>".utf8)) != nil)
         precondition(android.agents.count == 15 && android.rules.count == 17 && android.catalog.count == 19)
+    }
+
+    static func bilingualAndAndroidChecks() throws {
+        let defaults = UserDefaults.standard
+        let original = defaults.string(forKey: "language")
+        defer { defaults.set(original, forKey: "language") }
+        let products = android.catalog.values.flatMap { $0 }
+        defaults.set("en", forKey: "language")
+        precondition(products.count == 391)
+        for name in products + Array(android.catalog.keys) + categories + [advance, returned, used, "حاجات تانية"] {
+            precondition(!T(name).matches(#"\p{Arabic}"#), name)
+        }
+        for name in products { precondition(StockNames.canonical(StockNames.display(name)) == name, name) }
+        var ledger = Ledger()
+        ledger.stockItems = [
+            StockItem(id: 1, name: "طماطم بلدي", key: "طماطم بلدي", category: "الفواكه والخضروات", isOut: false)
+        ]
+        precondition(ledger.stockMatch("Local tomatoes")?.id == 1)
+        ledger.addCatalogItem("Local tomatoes", category: "الفواكه والخضروات", shopping: true)
+        ledger.addCatalogItem("طماطم بلدي", category: "الفواكه والخضروات", shopping: false)
+        precondition(ledger.stockItems.count == 1 && !ledger.stockItems[0].isOut)
+        precondition(ledger.stockedKeys.contains("طماطم بلدي".key))
+        let notice = Insight(
+            id: 1, agentId: "budget", title: "", body: "استهلاك الميزانية · 80 / 100 EGP",
+            timestamp: 0, dedupKey: "budget|0|HOME|80")
+        precondition(notice.displayTitle == "Home · 80%" && notice.displayBody.hasPrefix("Budget used"))
+        defaults.set("ar", forKey: "language")
+        precondition(notice.displayTitle == "البيت · 80%" && notice.displayBody == notice.body)
+        precondition(StockNames.matches("طماطم بلدي", "tomatoes") && StockNames.matches("Local tomatoes", "طماطم"))
+        precondition(StockNames.display("Local tomatoes") == "طماطم بلدي")
+        precondition(StockNames.display("My recipe") == "My recipe")
+        precondition(Date.androidDay(0)!.geebakDate(date: .long, time: .omitted).contains("يناير"))
+
+        let saved =
+            #"[{"name":"Work","period":"CUSTOM","from":20000,"to":20001,"dir":"OUT","purposes":["WORK"],"categories":["بقالة"],"accounts":[1,-1],"sources":["MANUAL"],"min":50.25,"max":51,"company":true,"query":"groceries work"},{"name":"May","period":"MONTH","month":"2026-05"},{"name":"Bad","period":"UNKNOWN"}]"#
+        let settings: [String: Any] = [
+            "saved_filters": ["t": "s", "v": saved], "usd_rate": ["t": "f", "v": 50.25],
+            "gold_history": ["t": "s", "v": #"{"20000":2345.67,"invalid":11}"#],
+        ]
+        let backup: [String: Any] = [
+            "format": 1, "magic": "nabd-backup", "accounts": [], "transactions": [], "settings": settings,
+        ]
+        let db = try Ledger.decode(JSONSerialization.data(withJSONObject: backup))
+        let prefs = db.prefs
+        precondition(prefs.filters.count == 2 && prefs.filters["May"]?.period == 0)
+        precondition(Calendar.current.component(.month, from: prefs.filters["May"]!.month) == 5)
+        precondition(prefs.goldHistory == [String(Date.androidDay(20000)!.ms): Decimal(string: "2345.67")!])
+        let f = prefs.filters["Work"]!
+        var first = db.draft(company: true)
+        first.timestamp = Date.androidDay(20001)!.offset(23, .hour).ms
+        first.category = "بقالة"
+        first.amount = 1
+        first.currency = "USD"
+        precondition(f.accepts(first, prefs: prefs))
+        var second = first
+        second.id = 2
+        second.reimbursedAt = Date.now.ms
+        second.amount = 1.25
+        var personal = first
+        personal.id = 3
+        personal.reimbursable = false
+        let list = [first, second, personal]
+        precondition(f.apply(list, prefs: prefs).map(\.id) == [1])
+        precondition(InvoiceScope.selected.entries(list, selection: [2, 3]).map(\.id) == [2])
+        precondition(InvoiceScope.outstanding.entries(list, selection: []).map(\.id) == [1])
+        let both = InvoiceScope.all.entries(list, selection: [])
+        let invoice = try ledger.createInvoice(both, company: "Test", employee: "", scope: .all)
+        precondition(invoice.total == 2.25 && invoice.itemCount == 2 && invoice.lines.last?.reimbursed == true)
+        second.currency = "EGP"
+        let bad = try? ledger.createInvoice([first, second], company: "Test", employee: "")
+        precondition(bad == nil && ledger.invoices.count == 1)
+        ledger.prefs = prefs
+        ledger.accounts = [
+            Account(id: 1, name: "One", balance: 1, currency: "USD", agentId: "nbe"),
+            Account(id: 2, name: "Two", balance: 2.25, currency: "EGP", agentId: "nbe"),
+            Account(id: 3, name: "Credit", balance: 200, currency: "EGP", isCredit: true, agentId: "nbe"),
+            Account(id: 4, name: "Unknown", balance: 300, currency: "EUR", agentId: "nbe"),
+            Account(
+                id: 5, name: "Other", balance: 10, currency: "EGP", agentId: "other_banks", accountKey: "TestEG-1234"),
+            Account(
+                id: 6, name: "Other", balance: 20, currency: "EGP", agentId: "other_banks", accountKey: "TestBank-5555"),
+        ]
+        precondition(ledger.displayEquivalent(100.50, "EGP", "USD") == 2)
+        precondition(ledger.displayEquivalent(2, "USD", "EGP") == 100.50)
+        precondition(ledger.displayEquivalent(2, "EUR", "EGP") == nil)
+        precondition(ledger.displayEquivalent(2, "USD", "AUTO") == nil)
+        precondition(ledger.displayEquivalent(2, "EGP", "EGP") == nil)
+        let groups = ledger.institutions
+        precondition(groups.count == 2 && groups[0].total == 52.5 && groups[0].counted == 2 && groups[1].total == 30)
+        let restored = try Ledger.decode(JSONEncoder().encode(ledger))
+        precondition(restored.prefs.filters["Work"] == f && restored.invoices[0].total == 2.25)
     }
 }

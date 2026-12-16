@@ -51,7 +51,12 @@ Track accounts, spending, reimbursements and household supplies in Arabic or Eng
 <div align="center">
 <img src="docs/screenshots/ios/arhome.png" width="230" alt="الرئيسية في جيبك على الآيفون">
 <img src="docs/screenshots/ios/arreports.png" width="230" alt="الداخل والخارج على الآيفون">
+<img src="docs/screenshots/ios/arsettings.png" width="230" alt="اختيار لغة جيبك على الآيفون">
 </div>
+
+في البناء ٨، اضغط على 🌐 في الرئيسية علشان تبدّل بين العربي والإنجليزي. من **الإعدادات ← لغة التطبيق** تقدر تختار **حسب لغة الآيفون**. في المخزون جرّب تكتب «طماطم» أو «tomatoes» علشان توصل لنفس الصنف.
+
+افتح الحساب لمراجعة حركته، أو افتح أي عملية من التقارير لتعديلها. في فواتير الشركة اختار بين البنود المحددة والمستحقة وكل المصاريف بالعملة المختارة.
 
 من **الإعدادات ← الوكلاء والاختصارات** اختار الحساب المناسب لكل مصدر أو سيب التنبيهات للمراجعة. في تطبيق الاختصارات، مرّر نص رسالة البنك أو إشعار التطبيق لإجراء **استيراد رسالة بنك إلى جيبك** أو **استيراد إشعار InstaPay إلى جيبك**. لو الأتمتة مش بتمرّر النص، افتح الجرس واضغط **+** للصقه يدويًا. طلب التحصيل بيفضل معلّق لحد تأكيد الدفع. تقدر تسترجع الطلبات من المحذوفات أو تحذفها نهائيًا.
 
@@ -186,7 +191,12 @@ Track accounts, spending, reimbursements and household supplies in Arabic or Eng
 <div align="center">
 <img src="docs/screenshots/ios/enhome.png" width="230" alt="Geebak on iPhone in Ocean Dark">
 <img src="docs/screenshots/ios/enactivity.png" width="230" alt="iPhone transactions with monthly totals">
+<img src="docs/screenshots/ios/ensettings.png" width="230" alt="Language options in Geebak on iPhone">
 </div>
+
+In build 8, tap the globe on Home to switch between Arabic and English. To follow the iPhone language, choose **Settings → App language → Use device language**. Search inventory for “tomatoes” or “طماطم” to find the same item.
+
+Open an account to review its activity, or open an entry in Reports to edit it. Company invoices can include selected, outstanding or all expenses in the chosen currency.
 
 In **Settings → Agents & Shortcuts**, choose an account for a specific source or keep review mode. Pass message or notification text to **Import bank message into Geebak** or **Import InstaPay notification into Geebak** in Shortcuts. If an automation cannot supply the alert body, tap **+** under the bell and paste the text. Collect requests stay pending until payment is confirmed. Trash supports restoration and permanent deletion.
 

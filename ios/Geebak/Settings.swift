@@ -16,12 +16,22 @@ struct PreferencesView: View {
     @State var icon = UIApplication.shared.alternateIconName ?? ""
     var body: some View {
         List {
-            Section(L("المظهر", "Appearance")) {
-                Picker(L("اللغة", "Language"), selection: $language) {
-                    Text("System").tag("system")
-                    Text("العربية").tag("ar")
-                    Text("English").tag("en")
+            Section(L("لغة التطبيق", "App language")) {
+                HStack(spacing: 10) {
+                    languageButton("ar", "العربية")
+                    languageButton("en", "English")
                 }
+                Button {
+                    language = "system"
+                } label: {
+                    HStack {
+                        Label(L("حسب لغة الآيفون", "Use device language"), systemImage: "globe")
+                        Spacer()
+                        if language == "system" { Image(systemName: "checkmark") }
+                    }
+                }.accessibilityIdentifier("language.system")
+            }
+            Section(L("المظهر", "Appearance")) {
                 DisclosureGroup(L("ثيمات جيبك", "Geebak themes")) {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 88))], spacing: 14) {
                         ForEach(GeebakTheme.options) { option in
@@ -133,7 +143,8 @@ struct PreferencesView: View {
                 Text(
                     L(
                         "حسابات · \(v.accounts.count)   عمليات · \(v.transactions.count)   أصناف · \(v.stockItems.count)",
-                        "\(v.accounts.count) accounts · \(v.transactions.count) entries · \(v.stockItems.count) items"))
+                        "Accounts · \(v.accounts.count)   Entries · \(v.transactions.count)   Items · \(v.stockItems.count)"
+                    ))
             }
             .confirmationDialog(
                 L("مسح نهائي لكل البيانات والنسخ الداخلية؟", "Permanently erase the ledger and all local backups?"),
@@ -149,6 +160,19 @@ struct PreferencesView: View {
                     }
                 }
             }
+    }
+    func languageButton(_ value: String, _ name: String) -> some View {
+        let selected = language == value
+        return Button {
+            language = value
+        } label: {
+            HStack(spacing: 6) {
+                if selected { Image(systemName: "checkmark.circle.fill") }
+                Text(name).font(.headline)
+            }.frame(maxWidth: .infinity, minHeight: 46)
+                .background(Color.accentColor.opacity(selected ? 0.16 : 0.06), in: RoundedRectangle(cornerRadius: 12))
+        }.buttonStyle(.borderless).accessibilityIdentifier("language." + value)
+            .accessibilityAddTraits(selected ? .isSelected : [])
     }
     func row(_ page: Page, _ icon: String, _ title: String) -> some View {
         NavigationLink(value: page) { Label(title, systemImage: icon) }
@@ -343,6 +367,7 @@ extension Store {
     }
 }
 struct RatesView: View {
+    @AppStorage("displayCode") private var displayCode = "AUTO"
     @EnvironmentObject var store: Store
     @State var values: [String: String] = [:]
     @State var weight = "1"
@@ -358,6 +383,28 @@ struct RatesView: View {
     }
     var body: some View {
         Form {
+            Section {
+                Picker(L("عرض المبالغ", "Display currency"), selection: $displayCode) {
+                    Text(L("الأصلية", "Original")).tag("AUTO")
+                    Text("EGP").tag("EGP")
+                    Text("USD").tag("USD")
+                }.pickerStyle(.segmented)
+                if displayCode == "USD" && p.rate("USD") == nil {
+                    Text(
+                        L(
+                            "سجّل سعر الدولار أو حدّث الأسعار علشان يظهر التحويل.",
+                            "Add a USD rate or refresh prices to see conversions.")
+                    )
+                    .font(.footnote).foregroundStyle(.orange)
+                }
+            } header: {
+                Text(L("عرض المبالغ", "Display currency"))
+            } footer: {
+                Text(
+                    L(
+                        "التحويل تقريبي بسعر الصرف الحالي. هتفضل شايف المبلغ الأصلي، والفواتير مش هتتغير.",
+                        "Estimates use current rates. Original amounts stay visible and invoices keep their currency."))
+            }
             Section {
                 AmountField(label: L("تحويل عملة", "Convert"), value: $amount)
                 HStack {
@@ -466,8 +513,14 @@ struct AboutView: View {
                 Text(L("الجديد في النسخة", "What's new")).bold()
                 Text(
                     L(
-                        "صناديق الشهر، إخفاء الحساب، مقارنة فترات، تسوية التحويلات والنسخ اليومية.",
-                        "Monthly pockets, hidden accounts, period comparisons, reimbursement matching and daily backups."
+                        "بدّل اللغة من الرئيسية وابحث في المخزون بالعربي أو الإنجليزي. راجع حركة كل حساب، وعدّل العمليات من التقارير، واختار بنود فاتورة الشركة.",
+                        "Switch languages on Home and search inventory in Arabic or English. Review account activity, edit transactions from reports and choose which expenses to invoice."
+                    )
+                )
+                Text(
+                    L(
+                        "استيراد نسخة أندرويد بقى يشمل الفلاتر المحفوظة وسجل أسعار الدهب.",
+                        "Android backups now import saved filters and gold price history."
                     )
                 )
             }
@@ -542,7 +595,7 @@ struct RecoveryView: View {
                                 Text(
                                     url.lastPathComponent.contains("daily")
                                         ? L("نسخة يومية", "Daily backup") : L("نسخة استرجاع", "Recovery copy"))
-                                Text(dateOf(t).formatted(date: .abbreviated, time: .standard)).font(.caption)
+                                Text(dateOf(t).geebakDate(date: .abbreviated, time: .standard)).font(.caption)
                             }
                         }
                         Spacer()
@@ -589,7 +642,7 @@ struct RecoveryView: View {
                 Text(
                     L(
                         "\(v.accounts.count) حساب · \(v.transactions.count) عملية · \(v.stockItems.count) صنف · \(v.invoices.count) فاتورة",
-                        "\(v.accounts.count) accounts · \(v.transactions.count) entries · \(v.stockItems.count) items · \(v.invoices.count) invoices"
+                        "Accounts · \(v.accounts.count)   Entries · \(v.transactions.count)   Items · \(v.stockItems.count)   Invoices · \(v.invoices.count)"
                     ))
             }
             .confirmationDialog(

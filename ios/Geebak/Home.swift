@@ -4,7 +4,8 @@ struct Home: View {
     @EnvironmentObject var store: Store
     @State private var editor: Entry?
     @State private var account: Account?
-    @AppStorage("displayCode") var code = "EGP"
+    @AppStorage("language") private var language = "system"
+    @AppStorage("displayCode") var code = "AUTO"
     var db: Ledger { store.db }
     var body: some View {
         CanvasPage {
@@ -22,7 +23,10 @@ struct Home: View {
             if let latest = db.insights.last(where: { $0.waiting && !$0.isRequest && !$0.dedupKey.hasPrefix("import|") }
             ) {
                 NavigationLink(value: Page.inbox) {
-                    ToolRow(title: latest.title, subtitle: latest.body, icon: "bell.badge.fill", color: .orange).card()
+                    ToolRow(
+                        title: latest.displayTitle, subtitle: latest.displayBody, icon: "bell.badge.fill",
+                        color: .orange
+                    ).card()
                 }.buttonStyle(.plain)
             }
             SectionTitle(title: L("فلوسك في كل حساب", "Your accounts")) {
@@ -38,13 +42,10 @@ struct Home: View {
                             subtitle: L("بنك، محفظة، كارت أو كاش", "Bank, wallet, card or cash"), icon: "plus")
                     }
                 }
-                ForEach(db.visibleAccounts.prefix(5)) { a in
-                    if a.id != db.visibleAccounts.first?.id { Divider() }
-                    Button {
-                        account = a
-                    } label: {
-                        AccountRow(account: a)
-                    }
+                let groups = db.institutions
+                ForEach(groups.prefix(5)) { group in
+                    if group.id != groups.first?.id { Divider() }
+                    AccountGroup(group: group, selection: $account, compact: true)
                 }
             }.buttonStyle(.plain).card()
             SectionTitle(title: L("حسابات الشهر", "This month")) {
@@ -71,13 +72,13 @@ struct Home: View {
                     Button {
                         editor = e
                     } label: {
-                        EntryRow(entry: e, account: db.account(e.accountId))
+                        EntryRow(entry: e, account: db.account(e.accountId), showEquivalent: true)
                     }
                 }
             }.buttonStyle(.plain).card()
         }
         .sheet(item: $editor) { EntryEditor(entry: $0) }
-        .sheet(item: $account) { AccountEditor(account: $0) }
+        .sheet(item: $account) { AccountOverview(initial: $0) }
     }
     var header: some View {
         HStack(spacing: 9) {
@@ -94,6 +95,15 @@ struct Home: View {
             }
             Spacer()
             Button {
+                language = arabic ? "en" : "ar"
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "globe")
+                    Text(L("EN", "عربي")).font(.subheadline.bold())
+                }.frame(minHeight: 44).padding(.horizontal, 5)
+            }.accessibilityLabel(L("Switch to English", "تغيير اللغة للعربية"))
+                .accessibilityIdentifier("home.language")
+            Button {
                 store.path.append(.agents)
             } label: {
                 Image(systemName: "cpu").iconStyle()
@@ -102,7 +112,7 @@ struct Home: View {
                 store.path.append(.settings)
             } label: {
                 Image(systemName: "gearshape").iconStyle()
-            }.accessibilityLabel(L("الإعدادات", "Settings"))
+            }.accessibilityLabel(L("الإعدادات", "Settings")).accessibilityIdentifier("home.settings")
             Button {
                 store.path.append(.inbox)
             } label: {
@@ -141,7 +151,7 @@ struct Home: View {
                         title: paid
                             ? L("المرتب وصل", "Salary received")
                             : date < Date.now.day ? L("المرتب متأخر", "Salary overdue") : L("ميعاد القبض", "Payday"),
-                        subtitle: db.prefs.salary.payer + " · " + date.formatted(date: .abbreviated, time: .omitted),
+                        subtitle: db.prefs.salary.payer + " · " + date.geebakDate(date: .abbreviated, time: .omitted),
                         icon: "calendar", color: date < Date.now.day ? .red : .mintInk)
                 }
             }
@@ -208,7 +218,7 @@ struct BalanceHero: View {
             }
             Divider().overlay(.white.opacity(0.23))
             HStack {
-                Text(L("\(values.count) حساب", "\(values.count) accounts"))
+                Text(L("الحسابات", "Accounts") + " · " + String(values.count))
                 if values.count < db.visibleAccounts.count {
                     Text(
                         L(
@@ -228,23 +238,31 @@ struct BalanceHero: View {
     }
 }
 struct NetView: View {
+    @State private var selected: Account?
     @EnvironmentObject var store: Store
     var body: some View {
         List {
-            let totals = Dictionary(grouping: store.db.visibleAccounts.filter(\.counts), by: \.currency)
+            let totals = Dictionary(
+                grouping: store.db.visibleAccounts.filter { $0.exclusion(store.db.prefs) == nil }, by: \.currency)
             Section(L("الأرصدة المؤكدة", "Confirmed balances")) {
                 ForEach(totals.keys.sorted(), id: \.self) { k in
                     LabeledContent(k) { Money((totals[k] ?? []).reduce(0) { $0 + $1.balance }, k) }
                 }
             }
             ForEach(store.db.visibleAccounts) { a in
-                AccountRow(account: a)
+                Button {
+                    selected = a
+                } label: {
+                    AccountRow(account: a)
+                }.buttonStyle(.plain)
                 if a.counts && store.db.prefs.rate(a.currency) == nil {
                     NavigationLink(L("حدّث سعر الصرف عشان يتحسب", "Add exchange rate to include"), value: Page.rates)
                 }
             }
             Button(L("إدارة الحسابات", "Manage accounts")) { store.visit(3) }
-        }.navigationTitle(L("تفاصيل الإجمالي", "Balance breakdown"))
+        }.navigationTitle(L("تفاصيل الإجمالي", "Balance breakdown")).sheet(item: $selected) {
+            AccountOverview(initial: $0)
+        }
     }
 }
 
@@ -267,10 +285,10 @@ struct MonthlyPockets: View {
                     Spacer()
                     VStack(alignment: .trailing) {
                         ForEach(Set(income.map(\.currency)).sorted(), id: \.self) { c in
-                            Money(income.filter { $0.currency == c }.reduce(0) { $0 + $1.amount }, c, plus: true)
+                            DisplayMoney(income.filter { $0.currency == c }.reduce(0) { $0 + $1.amount }, c, plus: true)
                                 .foregroundStyle(Color.mintInk)
                         }
-                        if income.isEmpty { Money(0) }
+                        if income.isEmpty { DisplayMoney(0) }
                     }
                 }.contentShape(Rectangle())
             }
@@ -299,11 +317,11 @@ struct MonthlyPockets: View {
                                             $0 + $1.amount
                                         }
                                         let top = list.filter(\.topUp).reduce(Decimal.zero) { $0 + $1.amount }
-                                        Money(-spent, c).bold()
+                                        DisplayMoney(-spent, c).bold()
                                         if top > 0 {
                                             HStack {
                                                 Text(top >= spent ? L("باقي", "Left") : L("زيادة", "Over"))
-                                                Money(abs(top - spent), c)
+                                                DisplayMoney(abs(top - spent), c)
                                             }.foregroundStyle(.secondary).font(.caption)
                                         }
                                     }
@@ -324,9 +342,9 @@ struct MonthlyPockets: View {
                         HStack {
                             Text(L("الميزانية", "Budget"))
                             Spacer()
-                            Money(spent)
+                            DisplayMoney(spent)
                             Text("/")
-                            Money(budget)
+                            DisplayMoney(budget)
                         }.font(.caption).foregroundStyle(.secondary)
                     }
                 }

@@ -106,7 +106,7 @@ struct GeebakApp: App {
                 .tint(style.tint)
                 .preferredColorScheme(style.scheme)
                 .environmentObject(store)
-                .environment(\.locale, Locale(identifier: arabic ? "ar_EG" : "en_GB"))
+                .environment(\.locale, appLocale)
                 .environment(\.layoutDirection, arabic ? .rightToLeft : .leftToRight)
                 .task {
                     store.drain()

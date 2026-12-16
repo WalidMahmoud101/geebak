@@ -7,6 +7,7 @@ var arabic: Bool {
     default: return Bundle.main.preferredLocalizations.first == "ar"
     }
 }
+var appLocale: Locale { Locale(identifier: arabic ? "ar_EG" : "en_GB") }
 func L(_ ar: String, _ en: String) -> String { arabic ? ar : en }
 func T(_ key: String) -> String {
     arabic ? key : (android.translations[key] ?? key)
@@ -40,9 +41,9 @@ let android: AndroidData = {
 }()
 let currencies = ["EGP", "USD", "USDT", "EUR", "GBP", "SAR", "AED"]
 let purposes = ["HOME", "WORK", "CAR", "OUTING", "PERSONAL", "OTHER"]
-func purposeName(_ key: String) -> String {
+func purposeName(_ key: String, inArabic: Bool = arabic) -> String {
     let labels =
-        arabic
+        inArabic
         ? ["البيت", "الشغل", "العربية", "الخروجات", "شخصي", "أخرى"]
         : ["Home", "Work", "Car", "Outings", "Personal", "Other"]
     return labels[purposes.firstIndex(of: key) ?? 5]
@@ -62,6 +63,22 @@ let sources = [
     "trust_wallet": "Trust Wallet", "redotpay": "RedotPay", "kast": "Kast", "nbe": "NBE", "cib": "CIB", "qnb": "QNB",
     "banque_misr": "Banque Misr", "other_banks": "Bank",
 ]
+func sourceName(_ id: String) -> String? {
+    if arabic {
+        switch id {
+        case "nbe": return "البنك الأهلي المصري"
+        case "banque_misr": return "بنك مصر"
+        case "other_banks": return "بنوك أخرى"
+        case "wallet_cards": return "المحفظة"
+        case "vodafone_cash": return "فودافون كاش"
+        case "orange_cash": return "أورنج كاش"
+        case "etisalat_cash": return "اتصالات كاش"
+        case "fawry": return "فوري"
+        default: break
+        }
+    }
+    return id == "other_banks" ? "Other banks" : sources[id]
+}
 extension String {
     var clean: String { trimmingCharacters(in: .whitespacesAndNewlines) }
     var digits: String {
@@ -103,6 +120,10 @@ extension Decimal {
     }
 }
 extension Date {
+    func geebakDate(date: Date.FormatStyle.DateStyle, time: Date.FormatStyle.TimeStyle) -> String {
+        formatted(
+            Date.FormatStyle(date: date, time: time, locale: appLocale, calendar: Calendar(identifier: .gregorian)))
+    }
     var ms: Double { (timeIntervalSince1970 * 1000).rounded() }
     var month: Date { Calendar.current.dateInterval(of: .month, for: self)?.start ?? self }
     var day: Date { Calendar.current.startOfDay(for: self) }
@@ -159,8 +180,12 @@ struct Entry: Codable, Identifiable {
     var group: String { purpose ?? "OTHER" }
     var company: Bool { reimbursable == true && direction == .expense }
     var searchText: String {
-        [merchant, note, category, purpose, invoiceNo, rawText, agentId, amount.raw].compactMap { $0 }.joined(
-            separator: " ")
+        let fields = [
+            merchant, note, category, purpose, invoiceNo, rawText, agentId, amount.raw,
+            android.translations[category ?? ""], purposeName(group, inArabic: true),
+            purposeName(group, inArabic: false),
+        ]
+        return fields.compactMap { $0 }.joined(separator: " ")
     }
     var booked: Bool { affectsBalance ?? (source == "MANUAL" && excluded != true) }
 }
@@ -180,9 +205,52 @@ struct Insight: Codable, Identifiable {
     var isRequest: Bool { dedupKey.hasPrefix("instapay_request|") }
     var displayTitle: String {
         if isRequest || dedupKey.hasPrefix("import|") { return Capture(body).heading }
-        return title
+        let parts = dedupKey.components(separatedBy: "|")
+        switch parts.first {
+        case "low": return L("رصيد منخفض", "Low balance")
+        case "repeat": return L("دفعة شهرية متكررة", "Recurring monthly payment")
+        case "large": return L("مصروف كبير", "Large expense")
+        case "salary":
+            return ["Salary overdue", "المرتب متأخر"].contains(title)
+                ? L("المرتب متأخر", "Salary overdue") : L("ميعاد المرتب", "Payday")
+        case "budget" where parts.count == 4 && purposes.contains(parts[2]):
+            return purposeName(parts[2]) + " · " + parts[3] + "%"
+        default: return title
+        }
+    }
+    var displayBody: String {
+        if dedupKey.hasPrefix("budget|"), let separator = body.range(of: " · ") {
+            return L("استهلاك الميزانية", "Budget used") + body[separator.lowerBound...]
+        }
+        return body
     }
     var waiting: Bool { !archived && resolved != true }
+}
+// Keep catalogue identities stable across the two languages and Android backups.
+enum StockNames {
+    static let names = Set(android.catalog.values.flatMap { $0 })
+    static let originals: [String: String] = Dictionary(
+        names.sorted().compactMap { name in android.translations[name].map { ($0.key, name) } },
+        uniquingKeysWith: { first, _ in first })
+    static let searchTerms = Dictionary(
+        uniqueKeysWithValues: names.map { name in
+            (name, (name + " " + (android.translations[name] ?? "")).key)
+        })
+    static func canonical(_ name: String) -> String {
+        if names.contains(name) { return name }
+        return originals[name.key] ?? name
+    }
+    static func display(_ name: String) -> String {
+        let original = canonical(name)
+        return names.contains(original) ? T(original) : name
+    }
+    static func matches(_ name: String, _ query: String, aliases: String = "") -> Bool {
+        if query.isEmpty { return true }
+        let original = canonical(name)
+        let text = searchTerms[original] ?? original.key
+        let needle = query.key
+        return text.contains(needle) || (!aliases.isEmpty && aliases.key.contains(needle))
+    }
 }
 struct StockItem: Codable, Identifiable {
     var id: Int
@@ -213,6 +281,28 @@ struct Line: Codable {
     var currency: String
     var reimbursed: Bool
     var note: String?
+}
+enum InvoiceScope: String, CaseIterable {
+    case selected = "المحدد"
+    case outstanding = "المستحقة"
+    case all = "الكل"
+    var name: String {
+        switch self {
+        case .selected: return L(rawValue, "Selected")
+        case .outstanding: return L(rawValue, "Outstanding")
+        case .all: return L(rawValue, "All")
+        }
+    }
+    func entries(_ items: [Entry], selection: Set<Int>) -> [Entry] {
+        items.filter { e in
+            guard e.company else { return false }
+            switch self {
+            case .selected: return selection.contains(e.id)
+            case .outstanding: return e.reimbursedAt == nil
+            case .all: return true
+            }
+        }
+    }
 }
 struct Invoice: Codable, Identifiable {
     var id: Int
@@ -301,6 +391,25 @@ struct Preferences: Codable {
                 for (code, r) in fx where r > 0 && code != "EGP" { rates[code] = usd / r }
             }
         }
+        if let raw = v("saved_filters") as? String,
+            let rows = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [[String: Any]]
+        {
+            for row in rows {
+                guard let name = row["name"] as? String, !name.clean.isEmpty,
+                    let filter = TxnFilter.androidFilter(row)
+                else { continue }
+                filters[name] = filter
+            }
+        }
+        if let raw = v("gold_history") as? String,
+            let history = try? JSONDecoder().decode([String: Decimal].self, from: Data(raw.utf8))
+        {
+            for (key, price) in history where price > 0 {
+                if let day = Int(key), let date = Date.androidDay(day) {
+                    goldHistory[String(date.ms)] = price
+                }
+            }
+        }
         if let raw = v("taxonomy") as? String,
             let value = try? JSONDecoder().decode(Taxonomy.self, from: Data(raw.utf8))
         {
@@ -317,14 +426,20 @@ struct TxnFilter: Codable, Equatable {
     var direction: Direction?
     var query = "", purpose = "", category = "", source = "", min = "", max = "", currency = ""
     var excluded = false, company = false
+    var companyOnly: Bool?
+    var amountInEGP: Bool?
     var onlyExcluded: Bool?
     var realIncome: Bool?
     var multiAccounts: Set<Int>?
     var multiCategories: Set<String>?
     var multiPurposes: Set<String>?
     var multiSources: Set<String>?
-    func accepts(_ e: Entry) -> Bool { (bounds()?.contains(e.date) ?? true) && matchesFields(e) }
-    func matchesFields(_ e: Entry) -> Bool {
+    func accepts(_ e: Entry, prefs: Preferences? = nil) -> Bool {
+        (bounds()?.contains(e.date) ?? true) && matchesFields(e, prefs: prefs)
+    }
+    func matchesFields(_ e: Entry, prefs: Preferences? = nil) -> Bool {
+        if companyOnly == true && !e.company { return false }
+        let amount = amountInEGP == true ? e.amount * (prefs?.rate(e.currency) ?? 1) : e.amount
         if onlyExcluded == true && e.excluded != true { return false }
         if realIncome == true && (e.direction != .income || e.topUp) { return false }
         if multiAccounts?.isEmpty == false && multiAccounts?.contains(e.accountId ?? -1) != true { return false }
@@ -332,13 +447,16 @@ struct TxnFilter: Codable, Equatable {
         if multiPurposes?.isEmpty == false && multiPurposes?.contains(e.group) != true { return false }
         if multiSources?.isEmpty == false && multiSources?.contains(e.source ?? "MANUAL") != true { return false }
         if (!purpose.isEmpty || multiPurposes?.isEmpty == false) && e.direction == .income && !e.topUp { return false }
+        if !query.isEmpty {
+            let text = e.searchText.key
+            if !query.key.split(separator: " ").allSatisfy({ text.contains($0) }) { return false }
+        }
         return (account == nil || account == e.accountId) && (direction == nil || direction == e.direction)
-            && (query.isEmpty
-                || (e.searchText + " " + T(e.category ?? "") + " " + purposeName(e.group)).key.contains(query.key))
             && (purpose.isEmpty || purpose == e.group) && (category.isEmpty || category == e.category)
             && (source.isEmpty || source == e.source) && (currency.isEmpty || currency == e.currency)
-            && (excluded || onlyExcluded == true || e.excluded != true) && (company || !e.company)
-            && (decimal(min).map { e.amount >= $0 } ?? true) && (decimal(max).map { e.amount <= $0 } ?? true)
+            && (excluded || onlyExcluded == true || e.excluded != true)
+            && (company || companyOnly == true || !e.company)
+            && (decimal(min).map { amount >= $0 } ?? true) && (decimal(max).map { amount <= $0 } ?? true)
     }
 }
 
@@ -449,6 +567,10 @@ struct Ledger: Codable {
         guard let a = prefs.rate(from), let b = prefs.rate(to) else { return nil }
         return amount * a / b
     }
+    func displayEquivalent(_ amount: Decimal, _ source: String, _ target: String) -> Decimal? {
+        guard target != source, target == "EGP" || target == "USD" else { return nil }
+        return converted(amount, source, target)
+    }
     func salaryDate(_ now: Date = .now) -> (Date, Bool)? {
         let day = prefs.salary.day > 0 ? prefs.salary.day : learnedDay
         guard day > 0, !prefs.disabled.contains("salary") else { return nil }
@@ -468,10 +590,27 @@ struct Ledger: Codable {
 }
 
 extension Ledger {
+    mutating func addCatalogItem(_ name: String, category: String, shopping: Bool) {
+        let canonical = StockNames.canonical(name)
+        guard !canonical.clean.isEmpty, stockMatch(canonical) == nil else { return }
+        stockItems.append(
+            StockItem(
+                id: stockItems.nextID, name: canonical, key: canonical.key,
+                category: category, isOut: shopping, quantity: shopping ? 0 : 1))
+    }
+    // Index the ledger once per catalogue render, including aliases from older backups.
+    var stockedKeys: Set<String> {
+        Set(
+            stockItems.flatMap { item in
+                [item.key.key, StockNames.canonical(item.name).key]
+                    + item.aliases.split(separator: "\n").map { StockNames.canonical(String($0)).key }
+            })
+    }
     func stockMatch(_ name: String) -> StockItem? {
-        let key = name.key
+        let key = StockNames.canonical(name).key
         return stockItems.first {
-            $0.key.key == key || $0.name.key == key || $0.aliases.key.components(separatedBy: "\n").contains(key)
+            $0.key.key == key || StockNames.canonical($0.name).key == key
+                || $0.aliases.components(separatedBy: "\n").contains { StockNames.canonical($0).key == key }
         }
     }
     func history(_ item: Int) -> [StockPrice] {
@@ -521,7 +660,11 @@ extension Ledger {
         }
         return fallback
     }
-    mutating func createInvoice(_ items: [Entry], company: String, employee: String) throws -> Invoice {
+    mutating func createInvoice(_ items: [Entry], company: String, employee: String, scope: InvoiceScope = .selected)
+        throws -> Invoice
+    {
+        guard let first = items.first, items.allSatisfy({ $0.company && $0.currency == first.currency })
+        else { throw CocoaError(.fileWriteUnknown) }
         let now = Date.now
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -539,7 +682,7 @@ extension Ledger {
         let data = try JSONEncoder().encode(lines)
         let invoice = Invoice(
             id: invoices.nextID, number: number, createdAt: now.ms, company: company, employee: employee,
-            scope: L("مصاريف الشركة", "Company expenses"), total: items.reduce(0) { $0 + $1.amount },
+            scope: scope.rawValue, total: items.reduce(0) { $0 + $1.amount },
             itemCount: items.count, itemsJson: String(decoding: data, as: UTF8.self))
         prefs.company = company
         prefs.employee = employee
@@ -659,9 +802,9 @@ extension TxnFilter {
         }
         return f
     }
-    func apply(_ list: [Entry]) -> [Entry] {
+    func apply(_ list: [Entry], prefs: Preferences? = nil) -> [Entry] {
         let range = bounds()
-        return list.filter { (range?.contains($0.date) ?? true) && matchesFields($0) }
+        return list.filter { (range?.contains($0.date) ?? true) && matchesFields($0, prefs: prefs) }
     }
 }
 
@@ -746,4 +889,100 @@ func spokenDigits(_ text: String) -> String {
         result.append((prefix ? "و" : "") + (total + current).raw)
     }
     return result.joined(separator: " ")
+}
+
+extension Date {
+    // LocalDate.toEpochDay is a calendar day, not a timestamp in UTC.
+    static func androidDay(_ days: Int) -> Date? {
+        let calendar = Calendar(identifier: .gregorian)
+        guard (-719162...2_932_896).contains(days),
+            let origin = calendar.date(from: DateComponents(year: 1970, month: 1, day: 1))
+        else { return nil }
+        return calendar.date(byAdding: .day, value: days, to: origin).map { calendar.startOfDay(for: $0) }
+    }
+}
+
+extension TxnFilter {
+    static func androidFilter(_ row: [String: Any]) -> Self? {
+        let periods = [
+            "MONTH", "ALL", "CUSTOM", "TODAY", "YESTERDAY", "THIS_WEEK", "LAST_7",
+            "LAST_MONTH", "LAST_30", "LAST_3_MONTHS", "LAST_6_MONTHS", "THIS_YEAR", "THIS_MONTH",
+        ]
+        guard let period = periods.firstIndex(of: row["period"] as? String ?? "THIS_MONTH") else { return nil }
+        var f = Self(period: period)
+        if let month = row["month"] as? String, period == 0 {
+            let parts = month.split(separator: "-").compactMap { Int($0) }
+            guard parts.count == 2, (1...9999).contains(parts[0]), (1...12).contains(parts[1]),
+                let date = Calendar(identifier: .gregorian).date(
+                    from: DateComponents(year: parts[0], month: parts[1], day: 1))
+            else { return nil }
+            f.month = date
+        }
+        if let days = row["from"] as? Int, let date = Date.androidDay(days) { f.start = date }
+        if let days = row["to"] as? Int, let date = Date.androidDay(days) { f.end = date }
+        f.direction = (row["dir"] as? String).flatMap(Direction.init(rawValue:))
+        f.multiAccounts = (row["accounts"] as? [Int]).map(Set.init)
+        f.multiCategories = (row["categories"] as? [String]).map(Set.init)
+        f.multiPurposes = (row["purposes"] as? [String]).map(Set.init)
+        f.multiSources = (row["sources"] as? [String]).map(Set.init)
+        f.query = row["query"] as? String ?? ""
+        f.min = (row["min"] as? NSNumber)?.stringValue ?? ""
+        f.max = (row["max"] as? NSNumber)?.stringValue ?? ""
+        f.amountInEGP = true
+        f.companyOnly = row["company"] as? Bool
+        f.company = row["showCompany"] as? Bool ?? false
+        f.excluded = row["excluded"] as? Bool ?? false
+        return f
+    }
+    func counted(_ entry: Entry) -> Bool { companyOnly == true ? entry.company : entry.personal }
+}
+
+struct Institution: Identifiable {
+    let id: String
+    let name: String
+    let accounts: [Account]
+    let total: Decimal
+    let counted: Int
+}
+
+extension Account {
+    var institutionID: String {
+        guard let id = agentId, !id.isEmpty, id != "manual" else { return "manual:\(self.id)" }
+        guard id == "other_banks" else { return id }
+        let raw = accountKey?.components(separatedBy: "-").first ?? ""
+        var bank = raw.uppercased().filter { $0.isLetter || $0.isNumber }
+        while let suffix = ["EGYPT", "EGY", "EG", "BANK", "SMS", "ALERT", "ALERTS"].first(where: { bank.hasSuffix($0) }
+        ),
+            bank.count >= suffix.count + 2
+        { bank.removeLast(suffix.count) }
+        return bank.isEmpty ? "manual:\(self.id)" : "bank:" + bank
+    }
+    func exclusion(_ prefs: Preferences) -> String? {
+        if hidden == true { return L("حساب مخفي", "Hidden account") }
+        if isCredit == true { return L("حد ائتماني متاح", "Available credit") }
+        if includeInTotal == false {
+            if ["instapay", "wallet_cards"].contains(agentId) {
+                return L("حساب وسيط، الرصيد محسوب في البنك", "Linked balance counted at the bank")
+            }
+            return L("مستبعد من الإجمالي", "Excluded from total")
+        }
+        if balanceKnown == false { return L("الرصيد محتاج تأكيد", "Balance needs confirmation") }
+        if prefs.rate(currency) == nil { return L("سعر الصرف مش متاح", "Missing exchange rate") }
+        return nil
+    }
+}
+extension Ledger {
+    var institutions: [Institution] {
+        let groups = Dictionary(grouping: visibleAccounts, by: \.institutionID)
+        return groups.compactMap { id, accounts -> Institution? in
+            let sorted = accounts.sorted { a, b in
+                if (a.isCredit == true) != (b.isCredit == true) { return b.isCredit == true }
+                return a.name < b.name
+            }
+            guard let first = sorted.first else { return nil }
+            let name = id.hasPrefix("bank:") ? String(id.dropFirst(5)) : sourceName(id) ?? first.name
+            let values = sorted.filter(\.counts).compactMap { converted($0.balance, $0.currency) }
+            return Institution(id: id, name: name, accounts: sorted, total: values.reduce(0, +), counted: values.count)
+        }.sorted { $0.total == $1.total ? $0.name < $1.name : $0.total > $1.total }
+    }
 }

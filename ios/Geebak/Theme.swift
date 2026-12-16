@@ -158,6 +158,33 @@ struct Money: View {
         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.52).privacySensitive()
     }
 }
+// The ledger, editors, exports and invoices always retain the original amount.
+struct DisplayMoney: View {
+    @EnvironmentObject var store: Store
+    @AppStorage("displayCode") private var target = "AUTO"
+    @AppStorage("hideBalances") private var hidden = false
+    let amount: Decimal
+    let currency: String
+    let plus: Bool
+    init(_ amount: Decimal, _ currency: String = "EGP", plus: Bool = false) {
+        self.amount = amount
+        self.currency = currency
+        self.plus = plus
+    }
+    var body: some View {
+        if !hidden, let converted = store.db.displayEquivalent(amount, currency, target) {
+            VStack(alignment: .trailing, spacing: 2) {
+                HStack(spacing: 2) {
+                    Text("≈").font(.caption)
+                    Money(converted, target, plus: plus)
+                }
+                Money(amount, currency, plus: plus).font(.caption2).foregroundStyle(.secondary)
+            }
+        } else {
+            Money(amount, currency, plus: plus)
+        }
+    }
+}
 struct Eye: View {
     @AppStorage("hideBalances") var hidden = false
     var body: some View {
@@ -193,19 +220,20 @@ extension Account {
     }
 }
 struct AccountRow: View {
+    @EnvironmentObject var store: Store
     let account: Account
     var body: some View {
         HStack(spacing: 10) {
             BadgeIcon(icon: account.icon, color: account.color)
             VStack(alignment: .leading, spacing: 3) {
                 Text(account.name).font(.subheadline.bold())
-                Text(account.status).font(.caption).foregroundStyle(.secondary)
+                Text(account.exclusion(store.db.prefs) ?? account.status).font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 5)
             if account.balanceKnown == false {
                 Text("—")
             } else {
-                Money(account.balance, account.currency).font(.subheadline.bold())
+                DisplayMoney(account.balance, account.currency).font(.subheadline.bold())
             }
             Image(systemName: "chevron.forward").font(.caption2.bold()).foregroundStyle(.tertiary)
         }.contentShape(Rectangle())
@@ -214,6 +242,7 @@ struct AccountRow: View {
 struct EntryRow: View {
     let entry: Entry
     var account: Account?
+    var showEquivalent = false
     var body: some View {
         let i = purposes.firstIndex(of: entry.group) ?? 5
         let icon = ["house.fill", "briefcase.fill", "car.fill", "fork.knife", "person.fill", "square.grid.2x2.fill"][i]
@@ -227,7 +256,7 @@ struct EntryRow: View {
                 Text(
                     [
                         T(entry.category ?? "أخرى"), account?.name,
-                        entry.date.formatted(date: .omitted, time: .shortened),
+                        entry.date.geebakDate(date: .omitted, time: .shortened),
                     ].compactMap { $0 }.joined(separator: " · ")
                 )
                 .font(.caption2).foregroundStyle(.secondary)
@@ -236,7 +265,13 @@ struct EntryRow: View {
                 }
             }
             Spacer(minLength: 3)
-            Money(entry.signed, entry.currency, plus: true).font(.subheadline.bold())
+            Group {
+                if showEquivalent {
+                    DisplayMoney(entry.signed, entry.currency, plus: true)
+                } else {
+                    Money(entry.signed, entry.currency, plus: true)
+                }
+            }.font(.subheadline.bold())
                 .foregroundStyle(entry.direction == .income ? Color.mintInk : Color.primary)
         }.contentShape(Rectangle())
     }

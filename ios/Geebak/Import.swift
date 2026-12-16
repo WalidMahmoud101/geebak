@@ -98,7 +98,7 @@ enum ShortcutIntake {
                 return "Duplicate alert ignored."
             }
         }
-        var body = sources[p.agent] ?? "Geebak"
+        var body = sourceName(p.agent) ?? "Geebak"
         if UserDefaults.standard.bool(forKey: "showAlertAmount"), !UserDefaults.standard.bool(forKey: "hideBalances"),
             let amount = p.amount ?? p.balance
         {

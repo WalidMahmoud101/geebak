@@ -3,10 +3,18 @@ import SwiftUI
 
 struct FlowSummary: View {
     let entries: [Entry]
+    var companyOnly = false
+    var allActivity = false
+    var emptyCurrency = "EGP"
     var body: some View {
-        let groups = Dictionary(grouping: entries.filter(\.personal), by: \.currency)
+        let groups = Dictionary(
+            grouping: entries.filter { allActivity || (companyOnly ? $0.company : $0.personal) }, by: \.currency)
         VStack(spacing: 14) {
-            ForEach(groups.isEmpty ? ["EGP"] : groups.keys.sorted(), id: \.self) { code in
+            if companyOnly {
+                Label(L("مصاريف الشركة فقط", "Company expenses only"), systemImage: "briefcase").font(
+                    .subheadline.bold())
+            }
+            ForEach(groups.isEmpty ? [emptyCurrency] : groups.keys.sorted(), id: \.self) { code in
                 let list = groups[code] ?? []
                 let income = list.filter { $0.direction == .income }.reduce(Decimal.zero) { $0 + $1.amount }
                 let expense = list.filter { $0.direction == .expense }.reduce(Decimal.zero) { $0 + $1.amount }
@@ -17,7 +25,7 @@ struct FlowSummary: View {
                     Divider()
                     value(L("الصافي", "Net"), income - expense, code, income >= expense ? .mintInk : .red)
                 }.fixedSize(horizontal: false, vertical: true)
-                if income > 0 {
+                if income > 0 && !allActivity {
                     ProgressView(value: min(1, (expense / income).double)).tint(expense > income ? .red : .mintInk)
                     Text(
                         L("نسبة التوفير", "Savings rate") + " · " + ((1 - expense / income) * 100).rounded(1).raw + "%"
@@ -29,7 +37,7 @@ struct FlowSummary: View {
     func value(_ name: String, _ value: Decimal, _ code: String, _ color: Color) -> some View {
         VStack(spacing: 7) {
             Text(name).font(.caption).foregroundStyle(.secondary)
-            Money(value, code).font(.subheadline.bold()).foregroundStyle(color)
+            DisplayMoney(value, code).font(.subheadline.bold()).foregroundStyle(color)
         }.frame(maxWidth: .infinity)
     }
 }
@@ -54,8 +62,8 @@ struct MonthBar: View {
                     } else {
                         if store.filter.period == 2 {
                             Text(
-                                store.filter.start.formatted(date: .numeric, time: .omitted) + " – "
-                                    + store.filter.end.formatted(date: .numeric, time: .omitted)
+                                store.filter.start.geebakDate(date: .numeric, time: .omitted) + " – "
+                                    + store.filter.end.geebakDate(date: .numeric, time: .omitted)
                             ).font(.caption)
                         } else {
                             Text(
@@ -150,7 +158,15 @@ struct FilterView: View {
                 AmountField(label: L("الحد الأدنى", "Minimum"), value: $value.min)
                 AmountField(label: L("الحد الأقصى", "Maximum"), value: $value.max)
                 Toggle(L("إظهار المستبعد", "Include excluded"), isOn: $value.excluded)
-                Toggle(L("إظهار مصاريف الشركة", "Include company"), isOn: $value.company)
+                Toggle(
+                    L("حدود المبلغ بالجنيه المصري", "Amount limits in EGP"),
+                    isOn: Binding(get: { value.amountInEGP == true }, set: { value.amountInEGP = $0 }))
+                Toggle(
+                    L("مصاريف الشركة فقط", "Company expenses only"),
+                    isOn: Binding(get: { value.companyOnly == true }, set: { value.companyOnly = $0 }))
+                if value.companyOnly != true {
+                    Toggle(L("إظهار مصاريف الشركة", "Include company"), isOn: $value.company)
+                }
                 TextField(L("اسم لحفظ الفلتر (اختياري)", "Filter name to save (optional)"), text: $name)
                 Button(L("مسح الفلاتر", "Reset filters")) { value = TxnFilter() }
             }.onAppear { value.expandSelections() }.navigationTitle(L("فلترة", "Filters")).toolbar {
@@ -175,7 +191,9 @@ struct Transactions: View {
     @State var selection = Set<Int>()
     @State var picking = false
     var body: some View {
-        let entries = store.filter.apply(store.db.visibleEntries).sorted { $0.timestamp > $1.timestamp }
+        let entries = store.filter.apply(store.db.visibleEntries, prefs: store.db.prefs).sorted {
+            $0.timestamp > $1.timestamp
+        }
         let groups = Dictionary(grouping: entries, by: { $0.date.day })
         CanvasPage {
             HStack {
@@ -203,7 +221,7 @@ struct Transactions: View {
                     }
                 }
             }.foregroundStyle(.secondary).card(12)
-            FlowSummary(entries: entries)
+            FlowSummary(entries: entries, companyOnly: store.filter.companyOnly == true)
             if picking {
                 HStack {
                     Button(L("الكل", "All")) { selection = Set(entries.map(\.id)) }
@@ -224,9 +242,11 @@ struct Transactions: View {
             }
             ForEach(groups.keys.sorted(by: >), id: \.self) { day in
                 let list = groups[day] ?? []
-                SectionTitle(title: day.formatted(date: .abbreviated, time: .omitted)) {
+                SectionTitle(title: day.geebakDate(date: .abbreviated, time: .omitted)) {
                     if let code = list.first?.currency, list.allSatisfy({ $0.currency == code }) {
-                        Money(list.filter(\.personal).reduce(0) { $0 + $1.signed }, code).foregroundStyle(.secondary)
+                        DisplayMoney(list.filter(store.filter.counted).reduce(0) { $0 + $1.signed }, code)
+                            .foregroundStyle(
+                                .secondary)
                     }
                 }
                 VStack(spacing: 14) {
@@ -246,7 +266,7 @@ struct Transactions: View {
                                     Image(systemName: selection.contains(e.id) ? "checkmark.circle.fill" : "circle")
                                         .foregroundStyle(.tint)
                                 }
-                                EntryRow(entry: e, account: store.db.account(e.accountId))
+                                EntryRow(entry: e, account: store.db.account(e.accountId), showEquivalent: true)
                             }
                         }.buttonStyle(.plain)
                     }
@@ -257,7 +277,9 @@ struct Transactions: View {
     func bulk(_ company: Bool) {
         store.update { value in
             for i in value.transactions.indices
-            where selection.contains(value.transactions[i].id) && store.filter.accepts(value.transactions[i]) {
+            where selection.contains(value.transactions[i].id)
+                && store.filter.accepts(value.transactions[i], prefs: value.prefs)
+            {
                 var e = value.transactions[i]
                 if company {
                     if e.direction == .expense { e.reimbursable = true }
@@ -274,12 +296,21 @@ struct Transactions: View {
 }
 struct Reports: View {
     @EnvironmentObject var store: Store
+    @State private var editor: Entry?
     @State var mode = 0
     @State var file: SharedFile?
     @AppStorage("hideBalances") var hidden = false
     var body: some View {
-        let all = store.filter.apply(store.db.visibleEntries)
-        let groups = Dictionary(grouping: all.filter(\.personal), by: \.currency)
+        var applied: TxnFilter {
+            var f = store.filter
+            if mode == 1 {
+                f.company = true
+                f.excluded = true
+            }
+            return f
+        }
+        let all = applied.apply(store.db.visibleEntries, prefs: store.db.prefs)
+        let groups = Dictionary(grouping: mode == 1 ? all : all.filter(store.filter.counted), by: \.currency)
         CanvasPage {
             HStack {
                 Text(L("التقارير", "Reports")).font(.title.bold())
@@ -303,12 +334,21 @@ struct Reports: View {
                 Text(L("الحسابات", "Accounts")).tag(1)
                 Text(L("تحليل", "Analysis")).tag(2)
             }.pickerStyle(.segmented)
-            FlowSummary(entries: all)
-            Comparison(entries: all, filter: store.filter)
+            if mode == 1 {
+                Text(
+                    L(
+                        "حركة كل حساب تشمل التحويلات بين حساباتك ومصاريف الشركة، من غير تغيير إجمالي مصاريفك الشخصية.",
+                        "Account activity includes transfers and company expenses. Personal totals stay separate.")
+                )
+                .font(.footnote).foregroundStyle(.secondary)
+            } else {
+                FlowSummary(entries: all, companyOnly: store.filter.companyOnly == true)
+                Comparison(entries: all, filter: store.filter)
+            }
             if groups.isEmpty {
                 EmptyRow(
                     icon: "chart.bar",
-                    label: L("مفيش عمليات شخصية في الفترة دي", "No personal activity for this period")
+                    label: L("مفيش عمليات مطابقة في الفترة دي", "No matching activity for this period")
                 ).card()
             }
             ForEach(groups.keys.sorted(), id: \.self) { k in
@@ -320,12 +360,15 @@ struct Reports: View {
                     breakdown(L("الداخل", "Income"), income, k) { T($0.category ?? "دخل") }
                     breakdown(L("الخارج", "Expenses"), out, k) { purposeName($0.group) }
                 case 1:
-                    let accounts = Dictionary(grouping: list) {
-                        store.db.account($0.accountId)?.name ?? L("بدون حساب", "Unassigned")
-                    }
-                    ForEach(accounts.keys.sorted(), id: \.self) { a in
-                        Text(a).font(.headline)
-                        FlowSummary(entries: accounts[a] ?? [])
+                    let accounts = Dictionary(grouping: list) { $0.accountId ?? -1 }
+                    ForEach(accounts.keys.sorted(), id: \.self) { id in
+                        let entries = accounts[id] ?? []
+                        DisclosureGroup {
+                            reportRows(entries)
+                        } label: {
+                            Text(store.db.account(id)?.name ?? L("بدون حساب", "Unassigned")).font(.headline)
+                        }.card()
+                        FlowSummary(entries: entries, allActivity: true)
                     }
                 default:
                     if !out.isEmpty && !hidden { chart(out, k) }
@@ -335,14 +378,14 @@ struct Reports: View {
                     }.buttonStyle(.plain)
                 }
             }
-            if mode == 0 {
+            if mode == 0 && store.filter.companyOnly != true {
                 var f: TxnFilter {
                     var x = store.filter
                     x.company = true
                     x.excluded = true
                     return x
                 }
-                let other = f.apply(store.db.visibleEntries).filter { !$0.personal }
+                let other = f.apply(store.db.visibleEntries, prefs: store.db.prefs).filter { !$0.personal }
                 ForEach(Set(other.map(\.currency)).sorted(), id: \.self) { k in
                     breakdown(
                         L("برّه الحساب", "Outside totals"),
@@ -351,6 +394,16 @@ struct Reports: View {
                 }
             }
         }.sheet(item: $file) { ShareView(url: $0.url) }
+            .sheet(item: $editor) { EntryEditor(entry: $0) }
+    }
+    func reportRows(_ entries: [Entry]) -> some View {
+        ForEach(entries.sorted { $0.timestamp > $1.timestamp }) { e in
+            Button {
+                editor = e
+            } label: {
+                EntryRow(entry: e, account: store.db.account(e.accountId), showEquivalent: true).padding(.top, 6)
+            }.buttonStyle(.plain).accessibilityIdentifier("report.entry." + String(e.id))
+        }
     }
     func chart(_ list: [Entry], _ code: String) -> some View {
         let groups = Dictionary(grouping: list) { store.filter.period == 1 ? $0.date.month : $0.date.day }
@@ -375,19 +428,17 @@ struct Reports: View {
                 HStack {
                     Text(title)
                     Spacer()
-                    Money(entries.reduce(0) { $0 + $1.amount }, code)
+                    DisplayMoney(entries.reduce(0) { $0 + $1.amount }, code)
                 }.font(.headline)
                 ForEach(sums.keys.sorted { (sums[$0] ?? 0) > (sums[$1] ?? 0) }, id: \.self) { name in
                     Divider()
                     DisclosureGroup {
-                        ForEach(grouped[name] ?? []) { e in
-                            EntryRow(entry: e, account: store.db.account(e.accountId)).padding(.top, 6)
-                        }
+                        reportRows(grouped[name] ?? [])
                     } label: {
                         HStack {
                             Text(name)
                             Spacer()
-                            Money(sums[name] ?? 0, code).bold()
+                            DisplayMoney(sums[name] ?? 0, code).bold()
                         }.font(.subheadline)
                     }
                 }
@@ -401,7 +452,7 @@ struct Reports: View {
         ]
         let rows = entries.sorted { $0.timestamp > $1.timestamp }.map { e in
             [
-                e.date.formatted(date: .numeric, time: .omitted), e.label, store.db.account(e.accountId)?.name ?? "",
+                e.date.geebakDate(date: .numeric, time: .omitted), e.label, store.db.account(e.accountId)?.name ?? "",
                 T(e.category ?? ""), e.signed.raw, e.currency, e.note ?? "",
             ]
         }
@@ -482,15 +533,15 @@ struct Comparison: View {
     var body: some View {
         if filter.period != 1 {
             let prev = filter.shifted(-1, comparison: true)
-            let before = prev.apply(store.db.visibleEntries).filter(\.personal)
-            let now = entries.filter(\.personal)
+            let before = prev.apply(store.db.visibleEntries, prefs: store.db.prefs).filter(filter.counted)
+            let now = entries.filter(filter.counted)
             let codes = Set((before + now).map(\.currency)).sorted()
             if !codes.isEmpty {
                 DisclosureGroup {
                     if let range = prev.bounds() {
                         Text(
-                            range.lowerBound.formatted(date: .numeric, time: .omitted) + " – "
-                                + range.upperBound.offset(-1, .day).formatted(date: .numeric, time: .omitted)
+                            range.lowerBound.geebakDate(date: .numeric, time: .omitted) + " – "
+                                + range.upperBound.offset(-1, .day).geebakDate(date: .numeric, time: .omitted)
                         ).font(.caption).foregroundStyle(.secondary)
                     }
                     ForEach(codes, id: \.self) { code in
@@ -500,12 +551,12 @@ struct Comparison: View {
                             HStack {
                                 Text(dir.name)
                                 Spacer()
-                                Money(a, code)
+                                DisplayMoney(a, code)
                                 Image(systemName: "arrow.forward")
-                                Money(b, code).bold()
+                                DisplayMoney(b, code).bold()
                             }.font(.footnote).padding(.top, 8)
                             LabeledContent(L("الفرق", "Change")) {
-                                Money(b - a, code, plus: true).foregroundStyle(
+                                DisplayMoney(b - a, code, plus: true).foregroundStyle(
                                     (b >= a) == (dir == .income) ? Color.mintInk : Color.orange)
                             }.font(.caption)
                         }

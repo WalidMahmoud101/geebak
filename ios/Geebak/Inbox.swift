@@ -2,6 +2,7 @@ import SwiftUI
 
 struct Inbox: View {
     @EnvironmentObject var store: Store
+    var agent: String? = nil
     @State var tab = 0
     @State var review: Insight?
     @State var deleting: Insight?
@@ -9,6 +10,7 @@ struct Inbox: View {
     @State var manual = false
     var body: some View {
         let list = store.db.insights.reversed().filter { i in
+            if let agent, i.agentId != agent { return false }
             switch tab {
             case 1: return i.isRequest && i.waiting
             case 2: return i.resolved == true && !i.archived
@@ -23,7 +25,7 @@ struct Inbox: View {
                 Text(L("اتسجلت", "Booked")).tag(2)
                 Text(L("المحذوفات", "Trash")).tag(3)
             }.pickerStyle(.segmented).listRowInsets(EdgeInsets())
-            if tab == 0 {
+            if tab == 0 && agent == nil {
                 NavigationLink {
                     AlertReview()
                 } label: {
@@ -33,8 +35,9 @@ struct Inbox: View {
             if list.isEmpty { EmptyRow(icon: "tray", label: L("مفيش تنبيهات هنا", "No alerts here")) }
             ForEach(list) { i in
                 VStack(alignment: .leading, spacing: 9) {
-                    Text((sources[i.agentId] ?? "") + " · " + i.displayTitle).font(.headline)
-                    Text(i.body).font(.subheadline).textSelection(.enabled)
+                    Text([sourceName(i.agentId), i.displayTitle].compactMap { $0 }.joined(separator: " · ")).font(
+                        .headline)
+                    Text(i.displayBody).font(.subheadline).textSelection(.enabled)
                     Text(dateOf(i.timestamp), style: .date).font(.caption).foregroundStyle(.secondary)
                     if i.waiting {
                         if i.isRequest {
@@ -63,18 +66,24 @@ struct Inbox: View {
                     }.font(.footnote)
                 }.buttonStyle(.borderless).padding(.vertical, 5)
             }
-        }.navigationTitle(L("التنبيهات", "Alerts"))
+        }.navigationTitle(agent.flatMap(sourceName) ?? L("التنبيهات", "Alerts"))
             .toolbar {
-                Button {
-                    manual = true
-                } label: {
-                    Image(systemName: "plus")
+                if agent == nil {
+                    Button {
+                        manual = true
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    NavigationLink(value: Page.agents) { Image(systemName: "cpu") }
                 }
-                NavigationLink(value: Page.agents) { Image(systemName: "cpu") }
             }
             .onAppear {
                 store.drain()
-                store.update { db in for j in db.insights.indices { db.insights[j].read = true } }
+                store.update { db in
+                    for j in db.insights.indices where agent == nil || db.insights[j].agentId == agent {
+                        db.insights[j].read = true
+                    }
+                }
             }.refreshable { store.drain() }
             .sheet(item: $review) { i in EntryEditor(entry: store.db.review(i), alert: i) }
             .sheet(isPresented: $manual) {
@@ -121,7 +130,7 @@ struct Inbox: View {
                 ForEach(candidates) { item in
                     Button(
                         item.direction.name + " · " + item.label + " · "
-                            + item.date.formatted(date: .numeric, time: .shortened)
+                            + item.date.geebakDate(date: .numeric, time: .shortened)
                     ) {
                         store.update { v in
                             guard let j = v.insights.firstIndex(where: { $0.id == request.id && $0.waiting }),
@@ -195,12 +204,28 @@ struct AgentsView: View {
                                 ForEach(store.db.visibleAccounts) { a in Text(a.name).tag(Optional(a.id)) }
                             }
                         }
-                        Text(
-                            L("عدد العمليات", "Transactions")
-                                + " · \(store.db.visibleEntries.filter{$0.agentId == key}.count)"
-                        ).font(.caption)
+                        let entries = store.db.visibleEntries.filter { $0.agentId == key }
+                        if let last = entries.max(by: { $0.timestamp < $1.timestamp }) {
+                            LabeledContent(
+                                L("آخر عملية", "Last transaction"),
+                                value: last.date.geebakDate(date: .abbreviated, time: .shortened)
+                            )
+                            .font(.caption)
+                        }
+                        let waiting = store.db.insights.filter { $0.agentId == key && $0.waiting }
+                        if !waiting.isEmpty {
+                            NavigationLink(L("للمراجعة", "Awaiting review") + " · " + String(waiting.count)) {
+                                Inbox(agent: key)
+                            }
+                        }
                     } label: {
-                        Text(sources[key] ?? key)
+                        HStack {
+                            Text(sourceName(key) ?? key)
+                            Spacer()
+                            let total = store.db.visibleEntries.filter { $0.agentId == key }.count
+                            Text(L("العمليات", "Transactions") + " · " + String(total)).font(.caption).foregroundStyle(
+                                .secondary)
+                        }
                     }
                 }
             } header: {
@@ -288,7 +313,7 @@ struct AlertReview: View {
                     let p = Capture(i.body)
                     let e = db.review(i)
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(i.body).font(.caption)
+                        Text(i.displayBody).font(.caption)
                         if db.pendingAuto(i) {
                             Button {
                                 if !checked.insert(i.id).inserted { checked.remove(i.id) }

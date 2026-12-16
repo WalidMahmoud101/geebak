@@ -64,7 +64,7 @@ struct CompanyView: View {
                         .font(.subheadline.bold()).foregroundStyle(Color.black).frame(
                             maxWidth: .infinity, minHeight: 46
                         ).background(.white, in: RoundedRectangle(cornerRadius: 15))
-                }.disabled(chosen.isEmpty)
+                }.disabled(items.isEmpty).accessibilityIdentifier("company.invoice")
             }.hero()
             CompanyMatches(code: code, pending: pending)
             NavigationLink(value: Page.invoices) {
@@ -140,7 +140,9 @@ struct CompanyView: View {
                 EntryEditor(entry: item, fresh: !db.transactions.contains { $0.id == item.id })
             }
             .sheet(item: $sheet, onDismiss: { selected = [] }) { action in
-                CompanyAction(mode: action, items: chosen, code: code)
+                CompanyAction(
+                    mode: action, candidates: action == .invoice ? items : chosen, code: code, selection: selected,
+                    scope: selected.isEmpty && !pending.isEmpty ? .outstanding : (selected.isEmpty ? .all : .selected))
             }
     }
 }
@@ -148,8 +150,13 @@ struct CompanyAction: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) var dismiss
     let mode: CompanyView.Action
-    let items: [Entry]
+    let candidates: [Entry]
     let code: String
+    let selection: Set<Int>
+    @State var scope: InvoiceScope
+    var items: [Entry] {
+        mode == .invoice ? scope.entries(candidates, selection: selection) : candidates
+    }
     @State var account: Int?
     @State var method = 0
     @State var amount = ""
@@ -163,8 +170,8 @@ struct CompanyAction: View {
         return items.filter { set.contains($0.id) }.reduce(0) { $0 + $1.amount }
     }
     var valid: Bool {
+        if mode == .invoice { return !items.isEmpty && sum > 0 }
         guard let total = decimal(amount), total > 0 else { return false }
-        if mode == .invoice { return !items.isEmpty }
         if mode == .refund {
             if total != selected { return false }
             if method == 2 { return total <= store.db.custody(code) }
@@ -179,6 +186,16 @@ struct CompanyAction: View {
             } else {
                 Form {
                     if mode == .invoice {
+                        Picker(L("بنود الفاتورة", "Invoice items"), selection: $scope) {
+                            ForEach(InvoiceScope.allCases, id: \.self) { option in
+                                if option != .selected || !selection.isEmpty {
+                                    Text(
+                                        option.name + " ("
+                                            + String(option.entries(candidates, selection: selection).count) + ")"
+                                    ).tag(option)
+                                }
+                            }
+                        }.pickerStyle(.inline)
                         TextField(L("الشركة", "Company"), text: $company)
                         TextField(L("الموظف", "Employee"), text: $employee)
                         Money(sum, code).font(.title2.bold())
@@ -205,7 +222,7 @@ struct CompanyAction: View {
                                 store.db.visibleAccounts.filter { $0.currency == code })
                         }
                     }
-                    let picked = ids
+                    let picked = mode == .refund ? ids : Set<Int>()
                     ForEach(items.filter { mode == .invoice || picked.contains($0.id) }) { e in EntryRow(entry: e) }
                 }.navigationTitle(
                     mode == .invoice ? L("إصدار فاتورة", "Create invoice") : L("عهدة وتسوية", "Company settlement")
@@ -227,7 +244,8 @@ struct CompanyAction: View {
         if mode == .invoice {
             var db = store.db
             do {
-                let invoice = try db.createInvoice(items, company: company, employee: employee)
+                let invoice = try db.createInvoice(
+                    items, company: company.clean, employee: employee.clean, scope: scope)
                 if store.replace(db) { created = invoice }
             } catch { store.error = error.localizedDescription }
             return
@@ -282,7 +300,13 @@ struct InvoiceDetail: View {
     var body: some View {
         List {
             Section(invoice.number) {
-                Text(invoice.company + " · " + invoice.employee)
+                let parties = [invoice.company, invoice.employee].filter { !$0.isEmpty }
+                if !parties.isEmpty { Text(parties.joined(separator: " · ")) }
+                LabeledContent(
+                    L("تاريخ الإصدار", "Issued"),
+                    value: dateOf(invoice.createdAt).geebakDate(date: .abbreviated, time: .shortened))
+                let scope = InvoiceScope(rawValue: invoice.scope)?.name ?? L("مصاريف الشركة", "Company expenses")
+                LabeledContent(scope, value: String(invoice.itemCount))
                 Money(invoice.total, invoice.code).font(.title.bold())
                 HStack {
                     Button("PDF") { export("pdf") }
@@ -295,7 +319,22 @@ struct InvoiceDetail: View {
             let lines = invoice.lines
             ForEach(lines.indices, id: \.self) { i in
                 let line = lines[i]
-                LabeledContent("\(line.qty) × \(line.title)") { Money(line.total, line.currency) }
+                VStack(alignment: .leading, spacing: 5) {
+                    LabeledContent(line.title) { Money(line.total, line.currency).bold() }
+                    HStack {
+                        Text(dateOf(line.ts).geebakDate(date: .numeric, time: .omitted))
+                        Text(T(line.category))
+                        Spacer()
+                        Text(line.reimbursed ? L("اتردّ", "Reimbursed") : L("مستحق", "Outstanding"))
+                    }.font(.caption).foregroundStyle(.secondary)
+                    if line.qty > 1 {
+                        HStack {
+                            Text("\(line.qty) ×")
+                            Money(line.unit, line.currency)
+                        }.font(.caption)
+                    }
+                    if let note = line.note, !note.isEmpty { Text(note).font(.footnote) }
+                }
             }
         }.navigationTitle(L("فاتورة", "Invoice")).sheet(item: $file) { ShareView(url: $0.url) }
             .alert(L("تعذر التصدير", "Export failed"), isPresented: $failed) { Button("OK") {} }
@@ -310,7 +349,7 @@ struct InvoiceDetail: View {
         ]
         for line in invoice.lines {
             rows.append([
-                dateOf(line.ts).formatted(date: .numeric, time: .omitted), line.title, String(line.qty),
+                dateOf(line.ts).geebakDate(date: .numeric, time: .omitted), line.title, String(line.qty),
                 line.unit.rounded().raw, line.total.raw, line.currency, line.note ?? "",
             ])
         }

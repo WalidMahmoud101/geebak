@@ -24,13 +24,9 @@ struct Accounts: View {
     @EnvironmentObject var store: Store
     @State var editor: Account?
     @State var moving = false
-    @AppStorage("displayCode") var code = "EGP"
+    @AppStorage("displayCode") var code = "AUTO"
     var body: some View {
         let db = store.db
-        let groups = Dictionary(grouping: db.visibleAccounts) { a in
-            if let key = a.agentId, key != "manual", key != "other_banks" { return key }
-            return "_\(a.id)"
-        }
         CanvasPage {
             HStack {
                 Text(L("الحسابات", "Accounts")).font(.title.bold())
@@ -83,29 +79,10 @@ struct Accounts: View {
                     label: L("ابدأ بحساب جديد عشان تتابع رصيده.", "Add an account to start tracking its balance.")
                 ).card()
             }
-            ForEach(groups.keys.sorted(), id: \.self) { key in
-                let list = groups[key] ?? []
-                VStack(spacing: 12) {
-                    if list.count > 1 {
-                        HStack {
-                            Text(sources[key] ?? key).font(.headline)
-                            Spacer()
-                            let counted = list.filter(\.counts)
-                            let totals = counted.compactMap { db.converted($0.balance, $0.currency) }
-                            if totals.count == counted.count { Money(totals.reduce(0, +)).bold() }
-                        }
-                    }
-                    ForEach(list) { a in
-                        Button {
-                            editor = a
-                        } label: {
-                            AccountRow(account: a)
-                        }.buttonStyle(.plain)
-                            .contextMenu { Button(L("العمليات", "Transactions")) { store.choose(account: a.id) } }
-                    }
-                }.card()
+            ForEach(db.institutions) { group in
+                VStack(spacing: 12) { AccountGroup(group: group, selection: $editor) }.card()
             }
-        }.sheet(item: $editor) { AccountEditor(account: $0) }.sheet(isPresented: $moving) { TransferView() }
+        }.sheet(item: $editor) { AccountOverview(initial: $0) }.sheet(isPresented: $moving) { TransferView() }
     }
 }
 struct AccountEditor: View {
@@ -534,8 +511,8 @@ struct EntryEditor: View {
     }
 }
 
-private extension Entry {
-    var deleteTitle: String {
+extension Entry {
+    fileprivate var deleteTitle: String {
         company ? L("حذف المصروف", "Delete expense") : L("حذف العملية", "Delete transaction")
     }
 }
@@ -576,5 +553,112 @@ private struct EntryDeletion: ViewModifier {
 extension View {
     func confirmEntryDeletion(_ target: Binding<Entry?>, onSuccess: @escaping () -> Void = {}) -> some View {
         modifier(EntryDeletion(target: target, onSuccess: onSuccess))
+    }
+}
+
+struct AccountGroup: View {
+    let group: Institution
+    @Binding var selection: Account?
+    var compact = false
+    var header: some View {
+        HStack {
+            Text(group.name).font(.headline)
+            Text("(\(group.accounts.count))").font(.caption).foregroundStyle(.secondary)
+            Spacer()
+            if group.counted > 0 { DisplayMoney(group.total).font(.subheadline.bold()) }
+        }
+    }
+    var rows: some View {
+        ForEach(group.accounts) { a in
+            Button {
+                selection = a
+            } label: {
+                AccountRow(account: a)
+            }
+            .buttonStyle(.plain).accessibilityIdentifier("account.open.\(a.id)")
+        }
+    }
+    var body: some View {
+        if group.accounts.count > 1 && compact {
+            DisclosureGroup {
+                VStack(spacing: 12) { rows }.padding(.top, 12)
+            } label: {
+                header
+            }
+        } else {
+            if group.accounts.count > 1 { header }
+            rows
+        }
+    }
+}
+
+struct AccountOverview: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    let initial: Account
+    @State private var editing = false
+    @State private var entry: Entry?
+    @State private var monthly = true
+    var body: some View {
+        if initial.name.isEmpty || initial.balanceKnown == false {
+            AccountEditor(account: initial)
+        } else {
+            NavigationStack {
+                if let a = store.db.account(initial.id) {
+                    let entries = store.db.visibleEntries.filter {
+                        $0.accountId == a.id && (!monthly || $0.date.month == Date.now.month)
+                    }.sorted { $0.timestamp > $1.timestamp }
+                    List {
+                        Section {
+                            DisplayMoney(a.balance, a.currency).font(.title.bold())
+                            Text(a.exclusion(store.db.prefs) ?? L("داخل إجمالي فلوسك", "Included in total"))
+                                .font(.footnote).foregroundStyle(.secondary)
+                            if let id = a.agentId, let source = sourceName(id) {
+                                LabeledContent(L("المصدر", "Source"), value: source)
+                            }
+                            if let at = a.balanceAt, at > 0 {
+                                LabeledContent(
+                                    L("آخر تأكيد للرصيد", "Balance confirmed"),
+                                    value: dateOf(at).geebakDate(date: .abbreviated, time: .shortened))
+                            }
+                        }
+                        Section(L("حركة الحساب", "Account activity")) {
+                            Picker(L("الفترة", "Period"), selection: $monthly) {
+                                Text(L("الشهر ده", "This month")).tag(true)
+                                Text(L("كل الفترات", "All time")).tag(false)
+                            }.pickerStyle(.segmented)
+                            FlowSummary(entries: entries, allActivity: true, emptyCurrency: a.currency).listRowInsets(
+                                EdgeInsets())
+                            Text(L("تشمل التحويلات ومصاريف الشركة", "Includes transfers and company expenses")).font(
+                                .caption
+                            ).foregroundStyle(.secondary)
+                            ForEach(entries) { e in
+                                Button {
+                                    entry = e
+                                } label: {
+                                    EntryRow(entry: e, showEquivalent: true)
+                                }.buttonStyle(.plain)
+                            }
+                            if entries.isEmpty { Text(L("مفيش عمليات في الفترة دي", "No activity in this period")) }
+                        }
+                    }.navigationTitle(a.name).navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) { Button(L("تم", "Done")) { dismiss() } }
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button(L("تعديل", "Edit")) { editing = true }
+                            }
+                        }
+                        .sheet(
+                            isPresented: $editing,
+                            onDismiss: {
+                                if !store.db.visibleAccounts.contains(where: { $0.id == initial.id }) { dismiss() }
+                            }
+                        ) { AccountEditor(account: a) }
+                        .sheet(item: $entry) { EntryEditor(entry: $0) }
+                } else {
+                    Color.clear.onAppear { dismiss() }
+                }
+            }
+        }
     }
 }

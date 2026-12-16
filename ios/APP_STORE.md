@@ -2,7 +2,18 @@
 
 Open `Geebak.xcodeproj` using the Geebak scheme. Keep the Android source tree alongside the iOS project. The Xcode target shares the original WAV files in `app/src/main/res/raw`. Run `python3 ios/Tools/AndroidData.py` from the repository root after changing the Android catalog, agent keywords, classification rules or translations. Run `ios/Tests/run.sh` on macOS for the ledger, alert and export tests.
 
-## Trying build 6
+## تجربة البناء ٨
+
+- من الرئيسية اضغط على 🌐 للتبديل بين العربية والإنجليزية. من الإعدادات اختار لغة الجهاز لو حابب ترجع للوضع التلقائي. جرّب البحث عن «طماطم» و«tomatoes» في الكتالوج.
+- من الدهب والعملات اختار العملة الأصلية أو الجنيه أو الدولار. المبالغ المحوّلة بتظهر مع الأصلية لو سعر الصرف متاح.
+- افتح بنك فيه أكتر من حساب واختار واحد علشان تراجع حركته. تقرير الحسابات يشمل التحويلات ومصاريف الشركة. تقدر تفتح العملية من التقرير وتعدّلها.
+- في الشركة اختار بنود الفاتورة من المحدد أو المستحق أو الكل، وراجع الإجمالي قبل التأكيد. النسخة المحفوظة بتحتفظ بالمبالغ وقت الإصدار.
+- استرجاع نسخة أندرويد بيستبدل السجل الحالي، وبيستورد كمان الفلاتر المحفوظة وسجل أسعار الدهب. خُد نسخة احتياطية قبل الاسترجاع.
+
+## Trying build 8
+
+Use the globe on Home to switch languages. Settings also offers the device language. Try both “tomatoes” and “طماطم” in the catalogue. In Gold & currencies, choose Original, EGP or USD. Estimates appear alongside original amounts when rates are available. Open a bank group and select an account. The Accounts tab in Reports includes transfers and company expenses separately from personal totals. Expand a group to edit an entry. In Company, preview selected, outstanding or all expenses in the chosen currency before issuing an invoice.
+
 
 1. Add a cash or bank account. Enter a decimal amount and edit it. Check the difference against the balance. The eye control hides amounts on the dashboard and reports.
 2. Open Company, add an expense, select it, then create an invoice. Reopen the invoice from the saved list and try PDF, printing and Excel. A saved invoice preserves the amounts at issuance.
@@ -17,7 +28,7 @@ Open `Geebak.xcodeproj` using the Geebak scheme. Keep the Android source tree al
 
 The iOS target does not scan historical phone messages, observe other applications directly, install APK updates or configure Android backup locations. Detection depends on the text passed by the user’s automation. Receipts use Vision and editable review. Voice input uses Speech. Running the model tests does not exercise real device notifications, microphone access, printing or camera quality.
 
-iOS reads format 1 iOS and Android JSON backups including accounts, transactions, budgets, inventory, price history, invoices, alerts and selected preferences. Export a backup before restoring. Restore replaces the current ledger. iOS exports are intended for iOS. Device permissions, Android system integrations, theme and Shortcuts automations are configured separately.
+iOS reads format 1 iOS and Android JSON backups including accounts, transactions, budgets, inventory, price history, invoices, alerts, saved filters, gold price history and selected preferences. Export a backup before restoring. Restore replaces the current ledger. iOS exports are intended for iOS. Device permissions, Android system integrations, theme and Shortcuts automations are configured separately.
 
 ## App Store Connect
 

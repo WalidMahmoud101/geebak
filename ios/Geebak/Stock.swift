@@ -29,7 +29,7 @@ struct Inventory: View {
         let items = db.stockItems.filter { i in
             (shopping ? i.isOut : (status == 0 || i.isOut == (status == 2)))
                 && (category.isEmpty || i.category == category)
-                && (query.isEmpty || (i.name + " " + i.aliases).key.contains(query.key))
+                && StockNames.matches(i.name, query, aliases: i.aliases)
         }
         let groups = Dictionary(grouping: items, by: \.category)
         CanvasPage {
@@ -77,10 +77,13 @@ struct Inventory: View {
             if shopping && !out.isEmpty {
                 ShoppingSummary(items: out, selected: $selected, receipt: $receipt)
 
-                let text = out.map { "• " + $0.name }.joined(separator: "\n")
+                let text = out.map { "• " + StockNames.display($0.name) }.joined(separator: "\n")
                 ShareLink(item: text) {
                     Label(L("شارك قائمة الشرا", "Share shopping list"), systemImage: "square.and.arrow.up")
                 }
+            }
+            if !query.clean.isEmpty {
+                StockSuggestions(query: query, category: category, shopping: shopping)
             }
             if items.isEmpty {
                 Button {
@@ -137,7 +140,7 @@ struct Inventory: View {
                     item = i
                 } label: {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(T(i.name)).font(.subheadline.bold())
+                        Text(StockNames.display(i.name)).font(.subheadline.bold())
                         if let price = history.first {
                             HStack {
                                 Money(price.price)
@@ -196,32 +199,60 @@ struct Inventory: View {
         }
     }
 }
+struct StockSuggestions: View {
+    @EnvironmentObject var store: Store
+    let query: String
+    let category: String
+    let shopping: Bool
+    var body: some View {
+        let existing = store.db.stockedKeys
+        let suggestions = stockGroups.filter { category.isEmpty || category == $0 }.flatMap { group in
+            (android.catalog[group] ?? []).filter {
+                StockNames.matches($0, query) && !existing.contains($0.key)
+            }.map { (name: $0, group: group) }
+        }
+        if !suggestions.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(L("اقتراحات من الكتالوج", "Catalogue suggestions")).font(.headline)
+                ForEach(suggestions.prefix(8), id: \.name) { option in
+                    Button {
+                        store.update { $0.addCatalogItem(option.name, category: option.group, shopping: shopping) }
+                    } label: {
+                        Label(StockNames.display(option.name), systemImage: "plus.circle")
+                            .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                    }
+                }
+            }.card()
+        }
+    }
+}
 struct Catalog: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) var dismiss
     let shopping: Bool
     @State var query = ""
     var body: some View {
+        let existing = store.db.stockedKeys
         NavigationStack {
             List {
                 ForEach(stockGroups, id: \.self) { k in
                     let list = (android.catalog[k] ?? []).filter {
-                        query.isEmpty || $0.key.contains(query.key) || T($0).localizedStandardContains(query)
+                        StockNames.matches($0, query)
                     }
                     if !list.isEmpty {
                         Section(T(k)) {
                             ForEach(list, id: \.self) { name in
-                                let exists = store.db.stockMatch(name) != nil
-                                Button {
-                                    store.update { db in
-                                        db.stockItems.append(
-                                            StockItem(
-                                                id: db.stockItems.nextID, name: name, key: name.key, category: k,
-                                                isOut: shopping, quantity: shopping ? 0 : 1))
+                                if existing.contains(name.key) {
+                                    Label(StockNames.display(name), systemImage: "checkmark.circle.fill")
+                                        .foregroundStyle(.secondary)
+                                        .accessibilityLabel(StockNames.display(name) + " · " + L("مضاف", "Added"))
+                                } else {
+                                    Button {
+                                        store.update { $0.addCatalogItem(name, category: k, shopping: shopping) }
+                                    } label: {
+                                        Label(StockNames.display(name), systemImage: "plus.circle")
                                     }
-                                } label: {
-                                    Label(T(name), systemImage: exists ? "checkmark.circle.fill" : "plus.circle")
-                                }.disabled(exists)
+                                }
                             }
                         }
                     }
@@ -265,7 +296,8 @@ struct StockEditor: View {
                 PriceVerdict(value: price, history: prices)
                 Section(L("تاريخ الأسعار", "Price history")) {
                     ForEach(store.db.history(item.id)) { p in
-                        LabeledContent((p.store ?? "") + " " + dateOf(p.at).formatted(date: .numeric, time: .omitted)) {
+                        LabeledContent((p.store ?? "") + " " + dateOf(p.at).geebakDate(date: .numeric, time: .omitted))
+                        {
                             Money(p.price)
                         }
                     }
@@ -277,6 +309,7 @@ struct StockEditor: View {
                 .toolbar {
                     EditBar(enabled: valid) {
                         if !custom.clean.isEmpty { item.category = custom.clean }
+                        item.name = StockNames.canonical(item.name.clean)
                         item.key = item.name.key
                         item.set(decimal(qty) ?? 0)
                         return store.update {
@@ -285,7 +318,10 @@ struct StockEditor: View {
                                 receipt: false)
                         }
                     }
-                }.onAppear { qty = item.quantity?.raw ?? (item.isOut ? "0" : "1") }
+                }.onAppear {
+                    item.name = StockNames.display(item.name)
+                    qty = item.quantity?.raw ?? (item.isOut ? "0" : "1")
+                }
                 .confirmationDialog(
                     L("حذف الصنف وأسعاره؟", "Delete item and prices?"), isPresented: $confirm, titleVisibility: .visible
                 ) {
@@ -452,7 +488,8 @@ struct ReceiptEditor: View {
                             var item =
                                 v.stockMatch(line.name)
                                 ?? StockItem(
-                                    id: v.stockItems.nextID, name: line.name, key: line.name.key,
+                                    id: v.stockItems.nextID, name: StockNames.canonical(line.name),
+                                    key: StockNames.canonical(line.name).key,
                                     category: line.category, isOut: false)
                             let count = decimal(line.qty) ?? 1
                             item.set((item.quantity ?? 0) + count)
@@ -515,7 +552,8 @@ struct ShoppingSummary: View {
                     var draft = Receipt()
                     draft.items = list.map { i in
                         Receipt.Item(
-                            name: i.name, qty: "1", unit: store.db.history(i.id).first?.price.raw ?? "",
+                            name: StockNames.display(i.name), qty: "1",
+                            unit: store.db.history(i.id).first?.price.raw ?? "",
                             category: i.category)
                     }
                     receipt = draft
