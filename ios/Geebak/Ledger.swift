@@ -429,6 +429,11 @@ struct Ledger: Codable {
         guard let i = transactions.firstIndex(where: { $0.id == id }) else { return }
         let e = transactions.remove(at: i)
         adjust(e, -1)
+        // Detach this expense without reversing a separate payment or changing an issued invoice.
+        for j in transactions.indices where transactions[j].linkedIDs?.contains(id) == true {
+            transactions[j].linkedIDs?.removeAll { $0 == id }
+            if transactions[j].linkedIDs?.isEmpty == true { transactions[j].linkedIDs = nil }
+        }
         if let linked = e.linkedIDs {
             for j in transactions.indices where linked.contains(transactions[j].id) {
                 transactions[j].reimbursedAt = nil

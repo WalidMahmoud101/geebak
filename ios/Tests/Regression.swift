@@ -46,8 +46,13 @@ import Foundation
         let invoice = try v.createInvoice([expense], company: "Demo", employee: "Test")
         precondition(
             invoice.lines[0].unit == Decimal(string: "4.19") && v.settleIDs([expense], limit: 12.57) == [expense.id])
+        // Deleting from Company must also update the persisted ledger, exactly once.
         v.remove(expense.id)
-        precondition(v.accounts[0].balance == 812.57)
+        v.remove(expense.id)
+        let afterDeletion = try Ledger.decode(JSONEncoder().encode(v))
+        precondition(afterDeletion.visibleEntries.filter(\.company).isEmpty)
+        precondition(afterDeletion.accounts[0].balance == 812.57)
+        precondition(afterDeletion.invoices.first?.lines.first?.total == expense.amount)
         v.stockSave(
             StockItem(id: 1, name: "سكّر", key: "سكر", category: "المطبخ", isOut: false, quantity: 2), price: 38.5,
             qty: 2, shop: "Store", date: now, receipt: true)
@@ -82,6 +87,13 @@ import Foundation
         precondition(
             check.accounts[0].balance == before && check.transactions[2].excluded == true
                 && check.transactions[0].reimbursedAt != nil)
+        var settled = check
+        settled.remove(first.id)
+        let payment = settled.transactions.first { $0.id == pay.id }
+        precondition(payment?.linkedIDs == [second.id])
+        precondition(settled.accounts[0].balance == before + first.amount)
+        settled.remove(pay.id)
+        precondition(settled.transactions.first?.reimbursedAt == nil)
         check.setHidden(1, true)
         precondition(check.visibleAccounts.isEmpty && check.visibleEntries.isEmpty && check.accounts.count == 1)
         let roundTrip = try Ledger.decode(JSONEncoder().encode(check))

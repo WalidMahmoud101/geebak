@@ -5,6 +5,7 @@ struct CompanyView: View {
     @State var selected = Set<Int>()
     @State var code = "EGP"
     @State var editor: Entry?
+    @State private var deletion: Entry?
     @State var sheet: Action?
     enum Action: String, Identifiable {
         case refund, invoice, advance, returned
@@ -113,14 +114,30 @@ struct CompanyView: View {
                             } label: {
                                 EntryRow(entry: e, account: db.account(e.accountId))
                             }.buttonStyle(.plain)
+                            Button(role: .destructive) {
+                                deletion = e
+                            } label: {
+                                Image(systemName: "trash")
+                                    .font(.body.weight(.medium))
+                                    .foregroundStyle(.red)
+                                    .frame(width: 36, height: 36)
+                                    .background(.red.opacity(0.09), in: Circle())
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(L("حذف المصروف", "Delete expense") + " " + e.label)
+                            .accessibilityIdentifier("company.delete.\(e.id)")
                         }.card(12)
                     }
                 }
             }
         }.navigationTitle(L("مصاريف الشركة", "Company expenses"))
             .toolbar { if !selected.isEmpty { Button(L("إلغاء", "Clear")) { selected = [] } } }
-            .sheet(item: $editor) {
-                EntryEditor(entry: $0, fresh: !db.transactions.contains(where: { e in e.id == editor?.id }))
+            .confirmEntryDeletion($deletion)
+            .onChange(of: items.map(\.id)) { _, ids in selected.formIntersection(ids) }
+            .sheet(item: $editor) { item in
+                EntryEditor(entry: item, fresh: !db.transactions.contains { $0.id == item.id })
             }
             .sheet(item: $sheet, onDismiss: { selected = [] }) { action in
                 CompanyAction(mode: action, items: chosen, code: code)

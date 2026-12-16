@@ -305,7 +305,7 @@ struct EntryEditor: View {
     var fresh = false
     @State private var startedAsNew = false
     @State private var amount = ""
-    @State private var confirm = false
+    @State private var deletion: Entry?
     @State private var choose = false
     @State private var remember = false
     @State private var useBalance = false
@@ -405,18 +405,23 @@ struct EntryEditor: View {
                         ).font(.caption)
                     }
                 }
-                if existing != nil {
-                    Button(L("حذف العملية", "Delete transaction"), role: .destructive) { confirm = true }
+                if let existing {
+                    Button(existing.deleteTitle, role: .destructive) { deletion = existing }
                 }
             }.navigationTitle(L("العملية", "Transaction")).navigationBarTitleDisplayMode(.inline)
-                .toolbar { EditBar(enabled: valid && entry.linkedIDs == nil) { save() } }
-                .confirmationDialog(
-                    L("حذف العملية؟", "Delete transaction?"), isPresented: $confirm, titleVisibility: .visible
-                ) {
-                    Button(L("حذف", "Delete"), role: .destructive) {
-                        if store.update({ $0.remove(entry.id) }) { dismiss() }
+                .toolbar {
+                    EditBar(enabled: valid && entry.linkedIDs == nil) { save() }
+                    if let existing, existing.company {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button(existing.deleteTitle, systemImage: "trash", role: .destructive) {
+                                deletion = existing
+                            }
+                            .tint(.red)
+                            .accessibilityIdentifier("company.editor.delete")
+                        }
                     }
                 }
+                .confirmEntryDeletion($deletion) { dismiss() }
         }.onAppear {
             guard initial else { return }
             initial = false
@@ -526,5 +531,50 @@ struct EntryEditor: View {
                     at: 0)
             }
         }
+    }
+}
+
+private extension Entry {
+    var deleteTitle: String {
+        company ? L("حذف المصروف", "Delete expense") : L("حذف العملية", "Delete transaction")
+    }
+}
+
+private struct EntryDeletion: ViewModifier {
+    @EnvironmentObject var store: Store
+    @AppStorage("hideBalances") var hidden = false
+    @Binding var target: Entry?
+    let onSuccess: () -> Void
+
+    func body(content: Content) -> some View {
+        content.alert(
+            target?.deleteTitle ?? "",
+            isPresented: Binding(get: { target != nil }, set: { if !$0 { target = nil } }),
+            presenting: target
+        ) { item in
+            Button(L("حذف", "Delete"), role: .destructive) {
+                if store.update({ $0.remove(item.id) }) { onSuccess() }
+            }
+            Button(L("إلغاء", "Cancel"), role: .cancel) {}
+        } message: { item in
+            Text(verbatim: message(item))
+        }
+    }
+
+    func message(_ item: Entry) -> String {
+        var lines = [item.label + (hidden ? "" : " · " + number(item.amount, item.currency))]
+        if item.company && item.reimbursedAt != nil {
+            lines.append(L("حذف المصروف مش هيلغي الاسترداد المسجّل.", "The recorded reimbursement will remain."))
+        }
+        if item.invoiceNo?.isEmpty == false {
+            lines.append(L("الفواتير المحفوظة هتفضل زي ما هي.", "Saved invoices will stay unchanged."))
+        }
+        return lines.joined(separator: "\n")
+    }
+}
+
+extension View {
+    func confirmEntryDeletion(_ target: Binding<Entry?>, onSuccess: @escaping () -> Void = {}) -> some View {
+        modifier(EntryDeletion(target: target, onSuccess: onSuccess))
     }
 }
