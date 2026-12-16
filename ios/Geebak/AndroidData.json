@@ -1,4 +1,604 @@
 {
+ "spoken": {
+  "واحد": {
+   "kind": "SMALL",
+   "value": 1.0
+  },
+  "واحده": {
+   "kind": "SMALL",
+   "value": 1.0
+  },
+  "اتنين": {
+   "kind": "SMALL",
+   "value": 2.0
+  },
+  "اثنين": {
+   "kind": "SMALL",
+   "value": 2.0
+  },
+  "اثنان": {
+   "kind": "SMALL",
+   "value": 2.0
+  },
+  "تلاته": {
+   "kind": "SMALL",
+   "value": 3.0
+  },
+  "تلات": {
+   "kind": "SMALL",
+   "value": 3.0
+  },
+  "ثلاثه": {
+   "kind": "SMALL",
+   "value": 3.0
+  },
+  "ثلاث": {
+   "kind": "SMALL",
+   "value": 3.0
+  },
+  "اربعه": {
+   "kind": "SMALL",
+   "value": 4.0
+  },
+  "اربع": {
+   "kind": "SMALL",
+   "value": 4.0
+  },
+  "خمسه": {
+   "kind": "SMALL",
+   "value": 5.0
+  },
+  "خمس": {
+   "kind": "SMALL",
+   "value": 5.0
+  },
+  "سته": {
+   "kind": "SMALL",
+   "value": 6.0
+  },
+  "ستّه": {
+   "kind": "SMALL",
+   "value": 6.0
+  },
+  "سبعه": {
+   "kind": "SMALL",
+   "value": 7.0
+  },
+  "سبع": {
+   "kind": "SMALL",
+   "value": 7.0
+  },
+  "تمانيه": {
+   "kind": "SMALL",
+   "value": 8.0
+  },
+  "ثمانيه": {
+   "kind": "SMALL",
+   "value": 8.0
+  },
+  "ثماني": {
+   "kind": "SMALL",
+   "value": 8.0
+  },
+  "تمان": {
+   "kind": "SMALL",
+   "value": 8.0
+  },
+  "تسعه": {
+   "kind": "SMALL",
+   "value": 9.0
+  },
+  "تسع": {
+   "kind": "SMALL",
+   "value": 9.0
+  },
+  "عشره": {
+   "kind": "SMALL",
+   "value": 10.0
+  },
+  "عشر": {
+   "kind": "SMALL",
+   "value": 10.0
+  },
+  "حداشر": {
+   "kind": "SMALL",
+   "value": 11.0
+  },
+  "احداشر": {
+   "kind": "SMALL",
+   "value": 11.0
+  },
+  "احدي عشر": {
+   "kind": "SMALL",
+   "value": 11.0
+  },
+  "احدعشر": {
+   "kind": "SMALL",
+   "value": 11.0
+  },
+  "اتناشر": {
+   "kind": "SMALL",
+   "value": 12.0
+  },
+  "اثناشر": {
+   "kind": "SMALL",
+   "value": 12.0
+  },
+  "اثنا عشر": {
+   "kind": "SMALL",
+   "value": 12.0
+  },
+  "اثناعشر": {
+   "kind": "SMALL",
+   "value": 12.0
+  },
+  "تلتاشر": {
+   "kind": "SMALL",
+   "value": 13.0
+  },
+  "ثلاثه عشر": {
+   "kind": "SMALL",
+   "value": 13.0
+  },
+  "اربعتاشر": {
+   "kind": "SMALL",
+   "value": 14.0
+  },
+  "اربعطاشر": {
+   "kind": "SMALL",
+   "value": 14.0
+  },
+  "خمستاشر": {
+   "kind": "SMALL",
+   "value": 15.0
+  },
+  "خمسطاشر": {
+   "kind": "SMALL",
+   "value": 15.0
+  },
+  "ستاشر": {
+   "kind": "SMALL",
+   "value": 16.0
+  },
+  "سطاشر": {
+   "kind": "SMALL",
+   "value": 16.0
+  },
+  "سبعتاشر": {
+   "kind": "SMALL",
+   "value": 17.0
+  },
+  "سبعطاشر": {
+   "kind": "SMALL",
+   "value": 17.0
+  },
+  "تمنتاشر": {
+   "kind": "SMALL",
+   "value": 18.0
+  },
+  "تمانتاشر": {
+   "kind": "SMALL",
+   "value": 18.0
+  },
+  "تمنطاشر": {
+   "kind": "SMALL",
+   "value": 18.0
+  },
+  "تسعتاشر": {
+   "kind": "SMALL",
+   "value": 19.0
+  },
+  "تسعطاشر": {
+   "kind": "SMALL",
+   "value": 19.0
+  },
+  "عشرين": {
+   "kind": "SMALL",
+   "value": 20.0
+  },
+  "عشرون": {
+   "kind": "SMALL",
+   "value": 20.0
+  },
+  "تلاتين": {
+   "kind": "SMALL",
+   "value": 30.0
+  },
+  "ثلاثين": {
+   "kind": "SMALL",
+   "value": 30.0
+  },
+  "ثلاثون": {
+   "kind": "SMALL",
+   "value": 30.0
+  },
+  "اربعين": {
+   "kind": "SMALL",
+   "value": 40.0
+  },
+  "اربعون": {
+   "kind": "SMALL",
+   "value": 40.0
+  },
+  "خمسين": {
+   "kind": "SMALL",
+   "value": 50.0
+  },
+  "خمسون": {
+   "kind": "SMALL",
+   "value": 50.0
+  },
+  "ستين": {
+   "kind": "SMALL",
+   "value": 60.0
+  },
+  "ستون": {
+   "kind": "SMALL",
+   "value": 60.0
+  },
+  "سبعين": {
+   "kind": "SMALL",
+   "value": 70.0
+  },
+  "سبعون": {
+   "kind": "SMALL",
+   "value": 70.0
+  },
+  "تمانين": {
+   "kind": "SMALL",
+   "value": 80.0
+  },
+  "ثمانين": {
+   "kind": "SMALL",
+   "value": 80.0
+  },
+  "ثمانون": {
+   "kind": "SMALL",
+   "value": 80.0
+  },
+  "تسعين": {
+   "kind": "SMALL",
+   "value": 90.0
+  },
+  "تسعون": {
+   "kind": "SMALL",
+   "value": 90.0
+  },
+  "ميه": {
+   "kind": "HUNDRED",
+   "value": 100.0
+  },
+  "مائه": {
+   "kind": "HUNDRED",
+   "value": 100.0
+  },
+  "مئه": {
+   "kind": "HUNDRED",
+   "value": 100.0
+  },
+  "ميت": {
+   "kind": "HUNDRED",
+   "value": 100.0
+  },
+  "ميتين": {
+   "kind": "HUNDRED",
+   "value": 200.0
+  },
+  "مئتين": {
+   "kind": "HUNDRED",
+   "value": 200.0
+  },
+  "مائتين": {
+   "kind": "HUNDRED",
+   "value": 200.0
+  },
+  "مئتان": {
+   "kind": "HUNDRED",
+   "value": 200.0
+  },
+  "تلتميه": {
+   "kind": "HUNDRED",
+   "value": 300.0
+  },
+  "تلاتميه": {
+   "kind": "HUNDRED",
+   "value": 300.0
+  },
+  "ثلاثمائه": {
+   "kind": "HUNDRED",
+   "value": 300.0
+  },
+  "ثلاثميه": {
+   "kind": "HUNDRED",
+   "value": 300.0
+  },
+  "ربعميه": {
+   "kind": "HUNDRED",
+   "value": 400.0
+  },
+  "اربعميه": {
+   "kind": "HUNDRED",
+   "value": 400.0
+  },
+  "اربعمائه": {
+   "kind": "HUNDRED",
+   "value": 400.0
+  },
+  "خمسميه": {
+   "kind": "HUNDRED",
+   "value": 500.0
+  },
+  "خمسمائه": {
+   "kind": "HUNDRED",
+   "value": 500.0
+  },
+  "ستميه": {
+   "kind": "HUNDRED",
+   "value": 600.0
+  },
+  "ستمائه": {
+   "kind": "HUNDRED",
+   "value": 600.0
+  },
+  "سيتميه": {
+   "kind": "HUNDRED",
+   "value": 600.0
+  },
+  "سبعميه": {
+   "kind": "HUNDRED",
+   "value": 700.0
+  },
+  "سبعمائه": {
+   "kind": "HUNDRED",
+   "value": 700.0
+  },
+  "تمنميه": {
+   "kind": "HUNDRED",
+   "value": 800.0
+  },
+  "ثمانمائه": {
+   "kind": "HUNDRED",
+   "value": 800.0
+  },
+  "تمانميه": {
+   "kind": "HUNDRED",
+   "value": 800.0
+  },
+  "تسعميه": {
+   "kind": "HUNDRED",
+   "value": 900.0
+  },
+  "تسعمائه": {
+   "kind": "HUNDRED",
+   "value": 900.0
+  },
+  "الف": {
+   "kind": "SCALE",
+   "value": 1000.0
+  },
+  "الاف": {
+   "kind": "SCALE",
+   "value": 1000.0
+  },
+  "تلاف": {
+   "kind": "SCALE",
+   "value": 1000.0
+  },
+  "تالاف": {
+   "kind": "SCALE",
+   "value": 1000.0
+  },
+  "مليون": {
+   "kind": "SCALE",
+   "value": 1000000.0
+  },
+  "ملايين": {
+   "kind": "SCALE",
+   "value": 1000000.0
+  },
+  "مليار": {
+   "kind": "SCALE",
+   "value": 1000000000.0
+  },
+  "الفين": {
+   "kind": "ADD_SCALE",
+   "value": 2000.0
+  },
+  "الفان": {
+   "kind": "ADD_SCALE",
+   "value": 2000.0
+  },
+  "مليونين": {
+   "kind": "ADD_SCALE",
+   "value": 2000000.0
+  },
+  "نص": {
+   "kind": "HALF",
+   "value": 0.5
+  },
+  "نصف": {
+   "kind": "HALF",
+   "value": 0.5
+  },
+  "ربع": {
+   "kind": "QUARTER",
+   "value": 0.25
+  }
+ },
+ "hints": [
+  {
+   "category": "اللحوم والفراخ",
+   "words": [
+    "لحم",
+    "لحمه",
+    "مفروم",
+    "فراخ",
+    "دجاج",
+    "صدور",
+    "وراك",
+    "اوراك",
+    "بانيه",
+    "كفته",
+    "سجق",
+    "برجر",
+    "كبده",
+    "سمك",
+    "جمبري",
+    "شاورما",
+    "هوت دوج",
+    "لانشون",
+    "بسطرمه",
+    "chicken",
+    "beef",
+    "meat",
+    "burger"
+   ]
+  },
+  {
+   "category": "النظافة والغسيل",
+   "words": [
+    "مسحوق",
+    "غسيل",
+    "منعم",
+    "كلور",
+    "ديتول",
+    "فلاش",
+    "اطباق",
+    "مواعين",
+    "اريال",
+    "برسيل",
+    "تايد",
+    "داوني",
+    "فيري",
+    "ariel",
+    "persil",
+    "tide",
+    "downy",
+    "fairy",
+    "clorox",
+    "dettol",
+    "detergent",
+    "softener"
+   ]
+  },
+  {
+   "category": "الحمام",
+   "words": [
+    "صابون",
+    "شامبو",
+    "معجون",
+    "فرشه",
+    "تواليت",
+    "مناديل",
+    "شاور",
+    "بلسم",
+    "مزيل عرق",
+    "حفاضات",
+    "فوط",
+    "soap",
+    "shampoo",
+    "toothpaste",
+    "tissue",
+    "diaper"
+   ]
+  },
+  {
+   "category": "الرفاهية",
+   "words": [
+    "شوكولا",
+    "شيكولا",
+    "بسكويت",
+    "مكسرات",
+    "ايس كريم",
+    "شيبسي",
+    "حلويات",
+    "جاتوه",
+    "كيك",
+    "نسكافيه",
+    "chocolate",
+    "biscuit",
+    "chips",
+    "nuts",
+    "ice cream"
+   ]
+  },
+  {
+   "category": "التوابل والبهارات",
+   "words": [
+    "ملح",
+    "فلفل",
+    "بهار",
+    "توابل",
+    "كمون",
+    "كركم",
+    "بابريكا",
+    "قرفه",
+    "حبهان",
+    "قرنفل",
+    "زنجبيل",
+    "ورق لورا",
+    "شطه",
+    "جوزه الطيب",
+    "كزبره ناشفه",
+    "salt",
+    "pepper",
+    "spice",
+    "cumin",
+    "paprika"
+   ]
+  },
+  {
+   "category": "المطبخ",
+   "words": [
+    "زيت",
+    "سمن",
+    "خل",
+    "فويل",
+    "اكياس",
+    "oil",
+    "foil"
+   ]
+  },
+  {
+   "category": "الأكل والشرب",
+   "words": [
+    "رز",
+    "ارز",
+    "مكرونه",
+    "سكر",
+    "شاي",
+    "قهوه",
+    "لبن",
+    "حليب",
+    "بيض",
+    "جبن",
+    "عيش",
+    "خبز",
+    "مياه",
+    "عصير",
+    "زبادي",
+    "فول",
+    "عدس",
+    "دقيق",
+    "صلصه",
+    "تونه",
+    "خضار",
+    "فاكهه",
+    "rice",
+    "pasta",
+    "sugar",
+    "tea",
+    "coffee",
+    "milk",
+    "egg",
+    "cheese",
+    "bread",
+    "water",
+    "juice",
+    "yogurt"
+   ]
+  }
+ ],
  "catalog": {
   "الفواكه والخضروات": [
    "طماطم بلدي",

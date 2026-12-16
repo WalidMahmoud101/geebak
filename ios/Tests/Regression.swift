@@ -14,7 +14,8 @@ import Foundation
         precondition(v.insights.first?.waiting == true && v.transactions.isEmpty)
         v.ingest(text: credit, date: now.addingTimeInterval(10), id: UUID(), trusted: true)
         precondition(
-            v.transactions.count == 1 && v.insights.first?.resolved == true && v.accounts[0].balance == Decimal(string: "1340.01")!)
+            v.transactions.count == 1 && v.insights.first?.resolved == true
+                && v.accounts[0].balance == Decimal(string: "1340.01")!)
         v.ingest(
             text: "NBE تم إضافة تحويل لحظي لحسابكم رقم 4321 بمبلغ 1250.00 جم", date: now.addingTimeInterval(19),
             id: UUID(), trusted: true)
@@ -60,9 +61,73 @@ import Foundation
         var a = try Ledger.decode(Data(androidBackup.utf8))
         a.ingest(text: "InstaPay You have received 100.50 EGP", date: now, id: UUID(), trusted: true)
         precondition(a.transactions.isEmpty && a.insights.first?.waiting == true)
+        // Build 6. Exercise migration, account visibility and the underlying posting rules.
+        let archived5 =
+            #"{"magic":"geebak-ios-backup","format":1,"accounts":[],"budgets":[],"transactions":[],"stockPrices":[],"insights":[],"prefs":{"autoRates":false,"voiceAuto":false,"taxonomy":{"purposes":{},"custom":[],"rules":[]},"autoAccounts":{},"low":500,"premium":0,"disabled":[],"salary":{"amount":0,"day":0,"payer":"","exact":false},"large":5000,"employee":"","filters":{},"company":"","goldHistory":{},"rates":{}},"stockItems":[],"invoices":[]}"#
+        let migrated = try Ledger.decode(Data(archived5.utf8))
+        precondition(migrated.visibleEntries.isEmpty)
+        var check = try Ledger.decode(Data(old.utf8))
+        var first = check.draft(company: true)
+        first.amount = 20
+        check.save(first)
+        var second = check.draft(company: true)
+        second.amount = 44
+        check.save(second)
+        var pay = check.draft(.income)
+        pay.amount = 64
+        check.save(pay)
+        let before = check.accounts[0].balance
+        precondition(check.settlements(for: pay).count == 2)
+        check.reconcile(pay.id)
+        precondition(
+            check.accounts[0].balance == before && check.transactions[2].excluded == true
+                && check.transactions[0].reimbursedAt != nil)
+        check.setHidden(1, true)
+        precondition(check.visibleAccounts.isEmpty && check.visibleEntries.isEmpty && check.accounts.count == 1)
+        let roundTrip = try Ledger.decode(JSONEncoder().encode(check))
+        precondition(roundTrip.visibleEntries.isEmpty)
+        check.setHidden(1, false)
+        precondition(check.visibleEntries.count == 3)
+        var top = check.draft(.income)
+        top.amount = 20
+        top.purpose = "HOME"
+        check.save(top)
+        precondition(top.topUp)
+        var filter = TxnFilter()
+        filter.multiAccounts = [1, 2]
+        filter.multiPurposes = ["HOME", "CAR"]
+        precondition(filter.apply(check.visibleEntries).map(\.id) == [top.id])
+        filter.realIncome = true
+        precondition(filter.apply(check.visibleEntries).isEmpty)
+        filter.period = 5
+        let saturday = filter.bounds()!.lowerBound
+        precondition(Calendar.current.component(.weekday, from: saturday) == 7)
+        filter.period = 6
+        precondition(filter.shifted(-1).bounds()!.upperBound == filter.bounds()!.lowerBound)
+        precondition(spokenDigits("دفعت ألف وميتين وخمسين جنيه") == "دفعت 1250 جنيه")
+        precondition(spokenDigits("ألفين ونص") == "2500")
+        precondition(spokenDigits("تلات تلاف") == "3000")
+        var imported = try Ledger.decode(Data(old.utf8))
+        imported.ingest(
+            text: "InstaPay You have received 95.25 EGP from test@instapay", date: now, id: UUID(), trusted: false)
+        imported.prefs.autoAccounts["instapay"] = 1
+        precondition(imported.pendingAuto(imported.insights[0]))
+        imported.applyRepairs([1], [])
+        imported.applyRepairs([1], [])
+        precondition(imported.transactions.count == 1 && imported.accounts.first?.balance.raw == "185.26")
+        imported.transactions[0].amount = 52
+        precondition(imported.repairCandidates.count == 1)
+        imported.transactions[0].amountEdited = true
+        precondition(imported.repairCandidates.isEmpty)
+        let rule = UserRule(k: "purchase #", c: "بقالة", p: "HOME", x: ["test@instapay"])
+        precondition(imported.recategorized(rule).first?.category == "بقالة")
         let rows = [["Item", "Price"], ["سكر & شاي", "10.50"], ["=1+1", "12.57"]]
         print(try SharedFile.make("Geebak", "xlsx", rows, numeric: [1]).url.path)
         print(try SharedFile.make("Geebak", "csv", rows, numeric: [1]).url.path)
+        let example = SharedFile.workbook(
+            [["A", "B", "C", "D", "E"], ["a", "b", "2", "3", "6"], ["", "", "", "", "6"]], numeric: [2, 3, 4],
+            invoice: true)
+        precondition(example.range(of: Data("<f>SUM(E2:E2)</f>".utf8)) != nil)
         precondition(android.agents.count == 15 && android.rules.count == 17 && android.catalog.count == 19)
     }
 }

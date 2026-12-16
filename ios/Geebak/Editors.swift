@@ -27,7 +27,7 @@ struct Accounts: View {
     @AppStorage("displayCode") var code = "EGP"
     var body: some View {
         let db = store.db
-        let groups = Dictionary(grouping: db.accounts) { a in
+        let groups = Dictionary(grouping: db.visibleAccounts) { a in
             if let key = a.agentId, key != "manual", key != "other_banks" { return key }
             return "_\(a.id)"
         }
@@ -47,7 +47,7 @@ struct Accounts: View {
                 }.buttonStyle(.borderedProminent)
             }
             BalanceHero(code: $code)
-            if let a = db.accounts.first(where: { $0.balanceKnown == false }) {
+            if let a = db.visibleAccounts.first(where: { $0.balanceKnown == false }) {
                 Button {
                     editor = a
                 } label: {
@@ -55,7 +55,7 @@ struct Accounts: View {
                         .card()
                 }.buttonStyle(.plain)
             }
-            if db.accounts.count > 1 {
+            if db.visibleAccounts.count > 1 {
                 Button {
                     moving = true
                 } label: {
@@ -65,7 +65,19 @@ struct Accounts: View {
                     ).card()
                 }.buttonStyle(.plain)
             }
-            if db.accounts.isEmpty {
+            let hidden = db.accounts.filter { $0.hidden == true }
+            if !hidden.isEmpty {
+                DisclosureGroup(L("حسابات مخفية", "Hidden accounts") + " · " + String(hidden.count)) {
+                    ForEach(hidden) { a in
+                        HStack {
+                            Text(a.name)
+                            Spacer()
+                            Button(L("استرجاع", "Restore")) { store.update { $0.setHidden(a.id, false) } }
+                        }.padding(.top, 12)
+                    }
+                }.card()
+            }
+            if db.visibleAccounts.isEmpty {
                 EmptyRow(
                     icon: "wallet.bifold",
                     label: L("ابدأ بحساب جديد عشان تتابع رصيده.", "Add an account to start tracking its balance.")
@@ -74,7 +86,15 @@ struct Accounts: View {
             ForEach(groups.keys.sorted(), id: \.self) { key in
                 let list = groups[key] ?? []
                 VStack(spacing: 12) {
-                    if list.count > 1 { Text(sources[key] ?? key).font(.headline) }
+                    if list.count > 1 {
+                        HStack {
+                            Text(sources[key] ?? key).font(.headline)
+                            Spacer()
+                            let counted = list.filter(\.counts)
+                            let totals = counted.compactMap { db.converted($0.balance, $0.currency) }
+                            if totals.count == counted.count { Money(totals.reduce(0, +)).bold() }
+                        }
+                    }
                     ForEach(list) { a in
                         Button {
                             editor = a
@@ -106,7 +126,8 @@ struct AccountEditor: View {
                             HStack {
                                 ForEach(
                                     [
-                                        "InstaPay", "VF-Cash", "NBE", "CIB", "Banque Misr", "QNB", "Apple Pay", "Visa",
+                                        L("جيبي", "Cash"), "InstaPay", "VF-Cash", "NBE", "CIB", "Banque Misr", "QNB",
+                                        "Apple Pay", "Visa",
                                         "Mastercard", "Meeza", "Google Pay", "PayPal", "Wise", "Payoneer", "Binance",
                                         "Trust Wallet", "RedotPay", "Kast", "Orange Cash", "e& Cash", "WE Pay", "Fawry",
                                     ], id: \.self
@@ -152,6 +173,12 @@ struct AccountEditor: View {
                     }
                 }
                 if existing {
+                    Button(L("إخفاء الحساب وعملياته", "Hide account and activity")) {
+                        if store.update({ $0.setHidden(account.id, true) }) {
+                            store.filter = TxnFilter()
+                            dismiss()
+                        }
+                    }
                     Button(L("عرض العمليات", "View transactions")) {
                         dismiss()
                         store.choose(account: account.id)
@@ -159,8 +186,11 @@ struct AccountEditor: View {
                     Section {
                         Picker(L("دمج في", "Merge into"), selection: $target) {
                             Text(L("اختار حساب", "Select account")).tag(Int?.none)
-                            ForEach(store.db.accounts.filter { $0.id != account.id && $0.currency == account.currency })
-                            { a in Text(a.name).tag(Optional(a.id)) }
+                            ForEach(
+                                store.db.visibleAccounts.filter {
+                                    $0.id != account.id && $0.currency == account.currency
+                                }
+                            ) { a in Text(a.name).tag(Optional(a.id)) }
                         }
                         Button(
                             target == nil ? L("حذف الحساب", "Delete account") : L("دمج", "Merge"), role: .destructive
@@ -186,6 +216,14 @@ struct AccountEditor: View {
         }
     }
     func preset(_ name: String) {
+        if name == L("جيبي", "Cash") {
+            account.name = name
+            account.type = "CASH"
+            account.currency = "EGP"
+            account.agentId = "manual"
+            account.includeInTotal = true
+            return
+        }
         account.name = name
         account.agentId = sources.first { $0.value == name }?.key
         let crypto = ["Binance", "Trust Wallet"].contains(name)
@@ -227,8 +265,8 @@ struct TransferView: View {
     var body: some View {
         NavigationStack {
             Form {
-                accountPicker(L("من", "From"), $from, store.db.accounts)
-                accountPicker(L("إلى", "To"), $to, store.db.accounts)
+                accountPicker(L("من", "From"), $from, store.db.visibleAccounts)
+                accountPicker(L("إلى", "To"), $to, store.db.visibleAccounts)
                 AmountField(label: L("المبلغ", "Amount"), value: $amount)
                 if cross { AmountField(label: L("المبلغ المستلم", "Amount received"), value: $received) }
             }.navigationTitle(T(transfer)).toolbar {
@@ -273,6 +311,10 @@ struct EntryEditor: View {
     @State private var useBalance = false
     @State private var checked = false
     @State private var initial = true
+    @State private var rule = false
+    @State private var addAccount = false
+    @State private var priorIDs = Set<Int>()
+    @State private var unit = ""
     var existing: Entry? {
         (fresh || startedAsNew || alert != nil) ? nil : store.db.transactions.first { $0.id == entry.id }
     }
@@ -287,6 +329,14 @@ struct EntryEditor: View {
                 if let text = entry.rawText {
                     Section(L("النص الأصلي", "Original text")) {
                         Text(text).font(.footnote).textSelection(.enabled)
+                        Button(L("قاعدة من الرسالة", "Make a rule from message")) { rule = true }
+                            .sheet(isPresented: $rule) {
+                                RuleEditor(
+                                    rule: UserRule(
+                                        k: text.replacingOccurrences(
+                                            of: "[0-9٠-٩]+", with: "#", options: .regularExpression),
+                                        c: entry.category ?? "أخرى", p: entry.group, d: entry.direction.rawValue))
+                            }
                         if alert != nil, store.db.possibleDuplicate(entry) != nil {
                             Text(
                                 L(
@@ -304,14 +354,30 @@ struct EntryEditor: View {
                         entry.reimbursable = false
                     }
                     if choose { Toggle(L("راجعت اتجاه العملية", "I verified the direction"), isOn: $checked) }
-                    AmountField(label: L("المبلغ الإجمالي", "Total amount"), value: $amount).font(.title3.bold())
                     accountPicker(
-                        L("الحساب", "Account"), $entry.accountId,
-                        store.db.accounts.filter { alert == nil || $0.currency == entry.currency }
+                        entry.direction == .expense
+                            ? L("دفعت من أنهي حساب؟", "Paid from") : L("وصلت على أنهي حساب؟", "Received into"),
+                        $entry.accountId,
+                        store.db.visibleAccounts.filter { alert == nil || $0.currency == entry.currency }
                     )
                     .onChange(of: entry.accountId) { _, id in
                         if let a = store.db.account(id) { entry.currency = a.currency }
                     }
+                    Button(L("إضافة حساب جديد", "Add a new account")) {
+                        priorIDs = Set(store.db.accounts.map(\.id))
+                        addAccount = true
+                    }.font(.footnote)
+                        .sheet(
+                            isPresented: $addAccount,
+                            onDismiss: {
+                                if let new = store.db.visibleAccounts.first(where: { !priorIDs.contains($0.id) }),
+                                    alert == nil || entry.currency == new.currency
+                                {
+                                    entry.accountId = new.id
+                                }
+                            }
+                        ) { AccountEditor(account: store.db.blankAccount) }
+                    AmountField(label: L("المبلغ الإجمالي", "Total amount"), value: $amount).font(.title3.bold())
                     if entry.accountId == nil {
                         Picker(L("العملة", "Currency"), selection: $entry.currency) {
                             ForEach(currencies, id: \.self) { Text($0) }
@@ -402,6 +468,10 @@ struct EntryEditor: View {
                                 }
                                 entry.quantity = q
                             }), in: 1...99999)
+                    AmountField(label: L("تغيير سعر الوحدة", "Set unit price"), value: $unit)
+                        .onChange(of: unit) { _, val in
+                            if let n = decimal(val), n > 0 { amount = (n * Decimal(entry.quantity ?? 1)).rounded().raw }
+                        }
                     if let total = decimal(amount) {
                         LabeledContent(L("سعر الوحدة", "Unit price")) {
                             Money(total / Decimal(entry.quantity ?? 1), entry.currency)
@@ -438,7 +508,9 @@ struct EntryEditor: View {
             entry.reimbursable = false
             entry.reimbursedAt = nil
         }
-        if old == nil && entry.category == "أخرى" && entry.group == "OTHER" { store.db.classify(&entry) }
+        if old == nil && entry.group == "OTHER" && (entry.category == "أخرى" || entry.category == "دخل") {
+            store.db.classify(&entry)
+        }
         if [transfer, refund, advance, returned, used].contains(entry.category ?? "") { entry.excluded = true }
         return store.update { db in
             if let alert {

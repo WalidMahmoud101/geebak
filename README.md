@@ -53,7 +53,7 @@ Track accounts, spending, reimbursements and household supplies in Arabic or Eng
 <img src="docs/screenshots/ios/arreports.png" width="230" alt="الداخل والخارج على الآيفون">
 </div>
 
-من **الإعدادات ← الوكلاء والاختصارات** اختار الحساب المناسب لكل مصدر أو سيب التنبيهات للمراجعة. في تطبيق الاختصارات، مرّر نص رسالة البنك أو إشعار التطبيق لإجراء **استيراد تنبيه إلى جيبك**. لو الأتمتة مش بتمرّر النص، افتح الجرس واضغط **+** للصقه يدويًا. طلب التحصيل بيفضل معلّق لحد تأكيد الدفع. تقدر تسترجع الطلبات من المحذوفات أو تحذفها نهائيًا.
+من **الإعدادات ← الوكلاء والاختصارات** اختار الحساب المناسب لكل مصدر أو سيب التنبيهات للمراجعة. في تطبيق الاختصارات، مرّر نص رسالة البنك أو إشعار التطبيق لإجراء **استيراد رسالة بنك إلى جيبك** أو **استيراد إشعار InstaPay إلى جيبك**. لو الأتمتة مش بتمرّر النص، افتح الجرس واضغط **+** للصقه يدويًا. طلب التحصيل بيفضل معلّق لحد تأكيد الدفع. تقدر تسترجع الطلبات من المحذوفات أو تحذفها نهائيًا.
 
 [مشروع الآيفون ودليل التجربة](ios/APP_STORE.md) · [الخصوصية على الآيفون](docs/privacy-ios.html)
 
@@ -188,7 +188,7 @@ Track accounts, spending, reimbursements and household supplies in Arabic or Eng
 <img src="docs/screenshots/ios/enactivity.png" width="230" alt="iPhone transactions with monthly totals">
 </div>
 
-In **Settings → Agents & Shortcuts**, choose an account for a specific source or keep review mode. Pass message or notification text to **Import alert into Geebak** in Shortcuts. If an automation cannot supply the alert body, tap **+** under the bell and paste the text. Collect requests stay pending until payment is confirmed. Trash supports restoration and permanent deletion.
+In **Settings → Agents & Shortcuts**, choose an account for a specific source or keep review mode. Pass message or notification text to **Import bank message into Geebak** or **Import InstaPay notification into Geebak** in Shortcuts. If an automation cannot supply the alert body, tap **+** under the bell and paste the text. Collect requests stay pending until payment is confirmed. Trash supports restoration and permanent deletion.
 
 [iOS source and testing notes](ios/APP_STORE.md) · [iOS privacy](docs/privacy-ios.html)
 

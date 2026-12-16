@@ -16,6 +16,16 @@ struct AndroidData: Decodable {
         var category, purpose: String
         var words: [String]
     }
+    struct Word: Decodable {
+        let kind: String
+        let value: Decimal
+    }
+    struct Hint: Decodable {
+        let category: String
+        let words: [String]
+    }
+    var spoken: [String: Word]?
+    var hints: [Hint]?
     var rules: [Rule]
     var agents: [String: [String]]
     var catalog: [String: [String]]
@@ -115,7 +125,8 @@ struct Account: Codable, Identifiable {
     var balanceKnown: Bool?
     var type, agentId, accountKey: String?
     var balanceAt, updatedAt: Double?
-    var counts: Bool { includeInTotal != false && isCredit != true && balanceKnown != false }
+    var hidden: Bool?
+    var counts: Bool { hidden != true && includeInTotal != false && isCredit != true && balanceKnown != false }
 }
 enum Direction: String, Codable, CaseIterable {
     case income = "IN"
@@ -306,14 +317,27 @@ struct TxnFilter: Codable, Equatable {
     var direction: Direction?
     var query = "", purpose = "", category = "", source = "", min = "", max = "", currency = ""
     var excluded = false, company = false
-    func accepts(_ e: Entry) -> Bool {
-        if period == 0 && month.month != e.date.month { return false }
-        if period == 2 && !(start.day <= e.date && e.date < end.day.offset(1, .day)) { return false }
+    var onlyExcluded: Bool?
+    var realIncome: Bool?
+    var multiAccounts: Set<Int>?
+    var multiCategories: Set<String>?
+    var multiPurposes: Set<String>?
+    var multiSources: Set<String>?
+    func accepts(_ e: Entry) -> Bool { (bounds()?.contains(e.date) ?? true) && matchesFields(e) }
+    func matchesFields(_ e: Entry) -> Bool {
+        if onlyExcluded == true && e.excluded != true { return false }
+        if realIncome == true && (e.direction != .income || e.topUp) { return false }
+        if multiAccounts?.isEmpty == false && multiAccounts?.contains(e.accountId ?? -1) != true { return false }
+        if multiCategories?.isEmpty == false && multiCategories?.contains(e.category ?? "أخرى") != true { return false }
+        if multiPurposes?.isEmpty == false && multiPurposes?.contains(e.group) != true { return false }
+        if multiSources?.isEmpty == false && multiSources?.contains(e.source ?? "MANUAL") != true { return false }
+        if (!purpose.isEmpty || multiPurposes?.isEmpty == false) && e.direction == .income && !e.topUp { return false }
         return (account == nil || account == e.accountId) && (direction == nil || direction == e.direction)
-            && (query.isEmpty || (e.searchText + " " + T(e.category ?? "")).localizedStandardContains(query))
+            && (query.isEmpty
+                || (e.searchText + " " + T(e.category ?? "") + " " + purposeName(e.group)).key.contains(query.key))
             && (purpose.isEmpty || purpose == e.group) && (category.isEmpty || category == e.category)
             && (source.isEmpty || source == e.source) && (currency.isEmpty || currency == e.currency)
-            && (excluded || e.excluded != true) && (company || !e.company)
+            && (excluded || onlyExcluded == true || e.excluded != true) && (company || !e.company)
             && (decimal(min).map { e.amount >= $0 } ?? true) && (decimal(max).map { e.amount <= $0 } ?? true)
     }
 }
@@ -351,6 +375,8 @@ struct Ledger: Codable {
             let settings = obj["settings"] as? [String: Any]
         {
             v.prefs.readAndroid(settings)
+            let hidden = ((settings["hidden_accounts"] as? [String: Any])?["v"] as? [String] ?? []).compactMap(Int.init)
+            for id in hidden { v.setHidden(id, true) }
         }
         for ids in [
             v.accounts.map(\.id), v.transactions.map(\.id), v.stockItems.map(\.id), v.stockPrices.map(\.id),
@@ -370,7 +396,7 @@ struct Ledger: Codable {
     }
     func account(_ id: Int?) -> Account? { accounts.first { $0.id == id } }
     func draft(_ dir: Direction = .expense, company: Bool = false) -> Entry {
-        let account = accounts.first
+        let account = visibleAccounts.first
         return Entry(
             id: transactions.nextID, accountId: account?.id, amount: 0, currency: account?.currency ?? "EGP",
             direction: dir, timestamp: Date.now.ms, reimbursable: company, source: "MANUAL",
@@ -419,17 +445,17 @@ struct Ledger: Codable {
         return amount * a / b
     }
     func salaryDate(_ now: Date = .now) -> (Date, Bool)? {
-        let day = prefs.salary.day
+        let day = prefs.salary.day > 0 ? prefs.salary.day : learnedDay
         guard day > 0, !prefs.disabled.contains("salary") else { return nil }
         func due(_ month: Date) -> Date { min(month.offset(day - 1, .day), month.offset(1).offset(-1, .day)) }
         let expected = due(now.month)
-        let paid = transactions.contains {
+        let paid = visibleEntries.contains {
             $0.direction == .income && $0.personal && $0.category == "مرتب" && $0.date >= expected.offset(-10, .day)
         }
         return (paid ? due(now.month.offset(1)) : expected, paid)
     }
     func budgetSpent(_ purpose: String, month: Date) -> Decimal {
-        transactions.filter {
+        visibleEntries.filter {
             $0.group == purpose && $0.date.month == month.month && $0.personal && $0.direction == .expense
         }
         .reduce(0) { $0 + (converted($1.amount, $1.currency) ?? 0) }
@@ -463,7 +489,7 @@ extension Ledger {
 
 extension Ledger {
     func custody(_ code: String) -> Decimal {
-        transactions.filter { $0.currency == code }.reduce(Decimal.zero) { sum, e in
+        visibleEntries.filter { $0.currency == code }.reduce(Decimal.zero) { sum, e in
             switch e.category {
             case advance: return sum + e.amount
             case returned, used: return sum - e.amount
@@ -519,4 +545,200 @@ extension Ledger {
         }
         return invoice
     }
+}
+
+extension Ledger {
+    var visibleAccounts: [Account] { accounts.filter { $0.hidden != true } }
+    var visibleEntries: [Entry] {
+        let hidden = Set(accounts.filter { $0.hidden == true }.map(\.id))
+        if hidden.isEmpty { return transactions }
+        return transactions.filter { e in !hidden.contains(e.accountId ?? -1) }
+    }
+    var learnedDay: Int {
+        let days = visibleEntries.filter { $0.personal && $0.direction == .income && $0.category == "مرتب" }
+            .sorted { $0.timestamp > $1.timestamp }.prefix(12).map { Calendar.current.component(.day, from: $0.date) }
+            .sorted()
+        return days.isEmpty ? 0 : days[days.count / 2]
+    }
+    func settlements(for entry: Entry) -> [Entry] {
+        guard entry.personal, entry.direction == .income, !entry.topUp, entry.category != "مرتب" else { return [] }
+        let pending = visibleEntries.filter {
+            $0.company && $0.reimbursedAt == nil && $0.currency == entry.currency && $0.timestamp <= entry.timestamp
+        }
+        let picked = settleIDs(pending, limit: entry.amount)
+        let subset = pending.filter { picked.contains($0.id) }
+        return subset.reduce(Decimal.zero, { $0 + $1.amount }) == entry.amount ? subset : []
+    }
+    mutating func reconcile(_ incomeID: Int) {
+        guard let pos = transactions.firstIndex(where: { $0.id == incomeID }) else { return }
+        let income = transactions[pos]
+        let ids = Set(settlements(for: income).map(\.id))
+        guard !ids.isEmpty else { return }
+        transactions[pos].affectsBalance = income.booked
+        transactions[pos].category = refund
+        transactions[pos].excluded = true
+        transactions[pos].linkedIDs = Array(ids)
+        for i in transactions.indices where ids.contains(transactions[i].id) {
+            transactions[i].reimbursedAt = income.timestamp
+        }
+    }
+    mutating func setHidden(_ id: Int, _ hidden: Bool) {
+        guard let i = accounts.firstIndex(where: { $0.id == id }) else { return }
+        accounts[i].hidden = hidden
+    }
+    func recategorized(_ rule: UserRule) -> [Entry] {
+        visibleEntries.compactMap { entry in
+            guard entry.personal, entry.linkedIDs == nil,
+                rule.matches(rule.m == false ? entry.merchant ?? "" : entry.searchText, entry.direction)
+            else { return nil }
+            var e = entry
+            e.category = rule.c
+            if let p = rule.p, !p.isEmpty { e.purpose = p }
+            if let name = rule.n, !name.isEmpty { e.merchant = name }
+            return e
+        }
+    }
+}
+extension Entry {
+    var topUp: Bool {
+        direction == .income && source == "MANUAL" && group != "OTHER" && category != "مرتب" && category != refund
+    }
+}
+extension TxnFilter {
+    static var periodTitles: [String] {
+        arabic
+            ? [
+                "شهر محدد", "كل الفترات", "فترة محددة", "النهاردة", "امبارح", "الأسبوع ده", "آخر ٧ أيام",
+                "الشهر اللي فات", "آخر ٣٠ يوم", "آخر ٣ شهور", "آخر ٦ شهور", "السنة دي", "الشهر ده",
+            ]
+            : [
+                "Selected month", "All time", "Date range", "Today", "Yesterday", "This week", "Last 7 days",
+                "Last month", "Last 30 days", "Last 3 months", "Last 6 months", "This year", "This month",
+            ]
+    }
+    func bounds(_ today: Date = .now) -> Range<Date>? {
+        let day = today.day
+        let tomorrow = day.offset(1, .day)
+        switch period {
+        case 1: return nil
+        case 2: return Swift.min(start.day, end.day)..<Swift.max(start.day, end.day).offset(1, .day)
+        case 3: return day..<tomorrow
+        case 4: return day.offset(-1, .day)..<day
+        case 5: return day.offset(-(Calendar.current.component(.weekday, from: day) % 7), .day)..<tomorrow
+        case 6: return day.offset(-6, .day)..<tomorrow
+        case 7: return day.month.offset(-1)..<day.month
+        case 8: return day.offset(-29, .day)..<tomorrow
+        case 9, 10: return day.offset(period == 9 ? -3 : -6).offset(1, .day)..<tomorrow
+        case 11: return (Calendar.current.dateInterval(of: .year, for: today)?.start ?? day)..<tomorrow
+        case 12: return day.month..<tomorrow
+        default: return month.month..<month.month.offset(1)
+        }
+    }
+    func shifted(_ by: Int, comparison: Bool = false) -> TxnFilter {
+        guard let range = bounds() else { return self }
+        var f = self
+        if [0, 7, 12].contains(period) {
+            f.period = 0
+            f.month = range.lowerBound.offset(by)
+            if comparison && range.lowerBound == Date.now.month {
+                f.period = 2
+                f.start = f.month
+                f.end = Swift.min(f.start.offset(1).offset(-1, .day), Date.now.day.offset(by))
+            }
+        } else {
+            let duration =
+                Calendar.current.dateComponents([.day], from: range.lowerBound, to: range.upperBound).day ?? 1
+            f.period = 2
+            f.start = range.lowerBound.offset(by * duration, .day)
+            f.end = range.upperBound.offset(by * duration - 1, .day)
+        }
+        return f
+    }
+    func apply(_ list: [Entry]) -> [Entry] {
+        let range = bounds()
+        return list.filter { (range?.contains($0.date) ?? true) && matchesFields($0) }
+    }
+}
+
+extension TxnFilter {
+    mutating func expandSelections() {
+        if let account {
+            multiAccounts = [account]
+            self.account = nil
+        }
+        if !purpose.isEmpty {
+            multiPurposes = [purpose]
+            purpose = ""
+        }
+        if !category.isEmpty {
+            multiCategories = [category]
+            category = ""
+        }
+        if !source.isEmpty {
+            multiSources = [source]
+            source = ""
+        }
+    }
+}
+
+func spokenDigits(_ text: String) -> String {
+    typealias Word = AndroidData.Word
+    func word(_ token: String) -> Word? {
+        if let n = decimal(token) { return Word(kind: "DIGIT", value: n) }
+        return android.spoken?[token]
+    }
+    func lookup(_ raw: String) -> (Word, Bool)? {
+        let key = raw.key
+        if let a = word(key) { return (a, false) }
+        if key.hasPrefix("و") || key.hasPrefix("ب"), let b = word(String(key.dropFirst())) {
+            return (b, key.hasPrefix("و"))
+        }
+        return nil
+    }
+    let tokens = text.digits.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+    var result: [String] = []
+    var i = 0
+    while i < tokens.count {
+        guard let (first, prefix) = lookup(tokens[i]), first.value >= 1 else {
+            result.append(tokens[i])
+            i += 1
+            continue
+        }
+        var group = [first]
+        i += 1
+        while i < tokens.count, let last = group.last {
+            let join = tokens[i] == "و"
+            let k = join ? i + 1 : i
+            guard k < tokens.count, let (next, connected) = lookup(tokens[k]) else { break }
+            let isUnits = last.value < 10 && next.kind == "SMALL" && next.value >= 20
+            let joinable =
+                next.kind == "SCALE"
+                || ((connected || join) && (next.value < last.value || isUnits)
+                    && !(last.kind == "DIGIT" && next.kind == "DIGIT"))
+            if !joinable { break }
+            group.append(next)
+            i = k + 1
+        }
+        var total = Decimal.zero
+        var current = Decimal.zero
+        var lastScale: Decimal = 1
+        for n in group {
+            switch n.kind {
+            case "SCALE":
+                total += max(1, current) * n.value
+                current = 0
+                lastScale = n.value
+            case "ADD_SCALE":
+                total += current + n.value
+                current = 0
+                lastScale = n.value / 2
+            case "HALF", "QUARTER": total += lastScale * n.value
+            default:
+                current += n.value
+                lastScale = n.kind == "HUNDRED" ? 100 : 1
+            }
+        }
+        result.append((prefix ? "و" : "") + (total + current).raw)
+    }
+    return result.joined(separator: " ")
 }

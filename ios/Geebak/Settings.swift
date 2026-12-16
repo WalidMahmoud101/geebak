@@ -1,4 +1,5 @@
 import AVFoundation
+import Charts
 import SwiftUI
 import UserNotifications
 
@@ -84,6 +85,11 @@ struct PreferencesView: View {
                 row(.rates, "dollarsign.circle", L("الدهب والعملات", "Gold & currencies"))
             }
             Section {
+                NavigationLink {
+                    RecoveryView()
+                } label: {
+                    Label(L("نسخة يومية وابدأ من جديد", "Daily backups & reset"), systemImage: "clock.arrow.circlepath")
+                }
                 Button(L("استيراد نسخة جيبك", "Import Geebak backup")) { importing = true }
                 Button(L("تصدير نسخة احتياطية", "Export backup")) {
                     do {
@@ -118,7 +124,7 @@ struct PreferencesView: View {
                 titleVisibility: .visible, presenting: pending
             ) { v in
                 Button(L("استبدال", "Replace"), role: .destructive) {
-                    if store.replace(v) {
+                    if store.restoring(v) {
                         store.filter = TxnFilter()
                         store.visit(0)
                     }
@@ -130,11 +136,12 @@ struct PreferencesView: View {
                         "\(v.accounts.count) accounts · \(v.transactions.count) entries · \(v.stockItems.count) items"))
             }
             .confirmationDialog(
-                L("مسح نهائي للسجل والمخزون والتنبيهات؟", "Permanently erase your ledger, inventory and alerts?"),
+                L("مسح نهائي لكل البيانات والنسخ الداخلية؟", "Permanently erase the ledger and all local backups?"),
                 isPresented: $reset, titleVisibility: .visible
             ) {
                 Button(L("مسح", "Erase"), role: .destructive) {
                     if store.replace(Ledger()) {
+                        do { try store.eraseRecovery() } catch { store.error = error.localizedDescription }
                         for i in ImportedAlert.load() { try? i.remove() }
                         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
                         store.filter = TxnFilter()
@@ -148,6 +155,7 @@ struct PreferencesView: View {
     }
 }
 struct Sounds: View {
+    @AppStorage("showAlertAmount") var amounts = false
     @AppStorage("notifications") var enabled = false
     @AppStorage("haptic") var haptic = false
     @AppStorage("tone") var tone = "bell"
@@ -173,6 +181,7 @@ struct Sounds: View {
                     L("السماح من الإعدادات", "Allow in Settings"),
                     destination: URL(string: UIApplication.openSettingsURLString)!)
             }
+            Toggle(L("إظهار المبلغ في الإشعار", "Show amount in notification"), isOn: $amounts)
             DisclosureGroup(L("نغمات جيبك", "Geebak tones")) {
                 Picker(L("النغمة", "Tone"), selection: $tone) {
                     Text(L("صامت", "Silent")).tag("silent")
@@ -246,10 +255,10 @@ struct SalaryView: View {
 }
 struct RulesView: View {
     @EnvironmentObject var store: Store
-    @State var keyword = ""
+    @State var editing: Int?
+    @State var showRule = false
     @State var category = "أخرى"
     @State var purpose = "OTHER"
-    @State var name = ""
     @State var custom = ""
     var body: some View {
         Form {
@@ -263,28 +272,43 @@ struct RulesView: View {
                 }.disabled(custom.clean.isEmpty || store.db.allCategories.contains(custom.clean))
             }
             Section(L("قاعدة للتصنيف التلقائي", "Automatic classification")) {
-                TextField(L("جزء من الرسالة، # لأي رقم", "Message fragment, # for digits"), text: $keyword)
-                TextField(L("اسم بديل اختياري", "Optional display name"), text: $name)
                 Picker(L("التصنيف", "Category"), selection: $category) {
                     ForEach(store.db.allCategories, id: \.self) { Text(T($0)).tag($0) }
                 }
                 Picker(L("الغرض", "Purpose"), selection: $purpose) {
                     ForEach(purposes, id: \.self) { Text(purposeName($0)).tag($0) }
                 }
+                Button(L("تثبيت الغرض للتصنيف", "Set category purpose")) {
+                    store.update { $0.prefs.taxonomy.purposes[category] = purpose }
+                }
                 Button(L("إضافة قاعدة", "Add rule")) {
-                    store.update {
-                        $0.prefs.taxonomy.rules.insert(
-                            UserRule(k: keyword.clean, c: category, p: purpose, n: name), at: 0)
-                        $0.prefs.taxonomy.purposes[category] = purpose
-                    }
-                    keyword = ""
-                    name = ""
-                }.disabled(keyword.clean.isEmpty)
+                    editing = nil
+                    showRule = true
+                }
             }
             let rules = store.db.prefs.taxonomy.rules
-            ForEach(rules.indices, id: \.self) { j in LabeledContent(rules[j].k, value: T(rules[j].c)) }
-                .onDelete { ids in store.update { $0.prefs.taxonomy.rules.remove(atOffsets: ids) } }
+            ForEach(rules.indices, id: \.self) { j in
+                Button {
+                    editing = j
+                    showRule = true
+                } label: {
+                    LabeledContent(rules[j].k, value: T(rules[j].c))
+                }
+            }
+            .onDelete { ids in store.update { $0.prefs.taxonomy.rules.remove(atOffsets: ids) } }
         }.navigationTitle(L("التصنيفات والقواعد", "Categories & rules"))
+            .onChange(of: category) { _, c in
+                purpose =
+                    store.db.prefs.taxonomy.purposes[c] ?? android.rules.first { $0.category == c }?.purpose ?? "OTHER"
+            }
+            .sheet(isPresented: $showRule) {
+                let rules = store.db.prefs.taxonomy.rules
+                if let editing, rules.indices.contains(editing) {
+                    RuleEditor(index: editing, rule: rules[editing])
+                } else {
+                    RuleEditor(rule: UserRule(k: "", c: category, p: purpose))
+                }
+            }
     }
 }
 extension Store {
@@ -322,6 +346,9 @@ struct RatesView: View {
     @EnvironmentObject var store: Store
     @State var values: [String: String] = [:]
     @State var weight = "1"
+    @State var from = "USD"
+    @State var to = "EGP"
+    @State var amount = "1"
     @State var running = false
     var p: Preferences { store.db.prefs }
     func load() {
@@ -331,6 +358,25 @@ struct RatesView: View {
     }
     var body: some View {
         Form {
+            Section {
+                AmountField(label: L("تحويل عملة", "Convert"), value: $amount)
+                HStack {
+                    Picker(L("من", "From"), selection: $from) { ForEach(currencies, id: \.self) { Text($0) } }
+                    Button {
+                        let a = from
+                        from = to
+                        to = a
+                    } label: {
+                        Image(systemName: "arrow.left.arrow.right")
+                    }.buttonStyle(.borderless)
+                    Picker(L("إلى", "To"), selection: $to) { ForEach(currencies, id: \.self) { Text($0) } }
+                }
+                if let n = decimal(amount), let output = store.db.converted(n, from, to) {
+                    Money(output, to).font(.title.bold())
+                } else {
+                    Text(L("حدّث أسعار العملتين", "Update both rates")).font(.caption)
+                }
+            }
             Section {
                 Button(L("تحديث الأسعار", "Refresh prices")) {
                     running = true
@@ -380,15 +426,39 @@ struct RatesView: View {
                 ForEach([24, 21, 18, 14], id: \.self) { k in
                     if let g = p.grams(k) { LabeledContent("\(k)K") { Money(g * (decimal(weight) ?? 0)) } }
                 }
+                if let g = p.grams(24) {
+                    LabeledContent(L("الأوقية", "Troy ounce")) { Money(g * Decimal(string: "31.1034768")!) }
+                }
                 if let g = p.grams(21) { LabeledContent(L("الجنيه الدهب", "Gold pound")) { Money(g * 8) } }
+            }
+            if !p.goldHistory.isEmpty {
+                Section(L("سعر الأوقية بالدولار", "Ounce price in USD")) {
+                    let dates = p.goldHistory.keys.sorted().suffix(30)
+                    Chart(Array(dates), id: \.self) { key in
+                        let x = dateOf(Double(key) ?? 0)
+                        let y = p.goldHistory[key]?.double ?? 0
+                        LineMark(x: .value("Date", x), y: .value("USD", y)).symbol(.circle)
+                    }.frame(height: 165)
+                }
             }
         }.onAppear { load() }.navigationTitle(L("الدهب والعملات", "Gold & currencies"))
     }
 }
 struct AboutView: View {
+    @EnvironmentObject var store: Store
     var body: some View {
         List {
-            Section("Geebak · iOS 1.0 (5)") {
+            Section(L("سجلك", "Your ledger")) {
+                LabeledContent(L("الحسابات", "Accounts"), value: String(store.db.visibleAccounts.count))
+                LabeledContent(L("العمليات", "Transactions"), value: String(store.db.visibleEntries.count))
+                LabeledContent(L("الفواتير", "Invoices"), value: String(store.db.invoices.count))
+                LabeledContent(L("أصناف المخزون", "Inventory items"), value: String(store.db.stockItems.count))
+                NavigationLink(L("الوكلاء", "Agents"), value: Page.agents)
+                Link("GitHub", destination: URL(string: "https://github.com/WalidMahmoud101/geebak")!)
+            }
+            let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+            let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""
+            Section("Geebak · iOS " + version + " (" + build + ")") {
                 Text(
                     L(
                         "تابع حساباتك ومصاريفك وفواتير الشركة ومخزون البيت من مكان واحد.",
@@ -396,8 +466,9 @@ struct AboutView: View {
                 Text(L("الجديد في النسخة", "What's new")).bold()
                 Text(
                     L(
-                        "تقارير وميزانيات، تصوير الفواتير، إدخال صوتي، مراجعة طلبات الدفع وتخصيص الأيقونة والنغمات.",
-                        "Reports and budgets, receipt scanning, voice entry, payment request review, icons and sounds.")
+                        "صناديق الشهر، إخفاء الحساب، مقارنة فترات، تسوية التحويلات والنسخ اليومية.",
+                        "Monthly pockets, hidden accounts, period comparisons, reimbursement matching and daily backups."
+                    )
                 )
             }
             Section(L("الخصوصية", "Privacy")) {
@@ -412,5 +483,193 @@ struct AboutView: View {
                 Link("TestFlight", destination: URL(string: "itms-beta://")!)
             }
         }.navigationTitle(L("عن جيبك", "About Geebak"))
+    }
+}
+
+struct RecoveryView: View {
+    @EnvironmentObject var store: Store
+    @AppStorage("dailyBackup") var enabled = false
+    @State var files: [URL] = []
+    @State var pending: Ledger?
+    @State var reset = 0
+    @State var deleting: URL?
+    @State var message = ""
+    var body: some View {
+        List {
+            Section {
+                Toggle(L("نسخة يومية عند فتح جيبك", "Daily backup on opening"), isOn: $enabled)
+                    .onChange(of: enabled) { _, on in
+                        if on {
+                            store.autoBackup()
+                            refresh()
+                        }
+                    }
+                Button(L("احفظ نسخة على الجهاز", "Save a local copy")) {
+                    do {
+                        try store.checkpoint()
+                        refresh()
+                    } catch { message = error.localizedDescription }
+                }
+            } footer: {
+                Text(
+                    L(
+                        "آخر ٧ نسخ يومية بتفضل على الجهاز. صدّر نسخة من الإعدادات لو ناوي تحذف التطبيق.",
+                        "The latest 7 daily copies stay on device. Export separately before uninstalling."))
+            }
+            Section {
+                Button(L("احتفظ بعمليات الشهر ده بس", "Keep activity since this month")) { reset = 1 }
+                Button(L("مسح العمليات مع الاحتفاظ بالأرصدة", "Clear activity and keep balances")) { reset = 2 }
+                Button(L("ابدأ من الصفر", "Start over"), role: .destructive) { reset = 3 }
+            } header: {
+                Text(L("ابدأ من جديد", "Reset"))
+            } footer: {
+                Text(
+                    L(
+                        "هنحفظ نسخة قبل التنفيذ. تقدر ترجعها من هنا. المسح النهائي من الإعدادات بيمسح النسخ الداخلية كمان.",
+                        "A recovery copy is saved before resetting. Permanent erasure in Settings removes local copies too."
+                    ))
+            }
+            Section(L("استرجاع ومعاينة", "Preview and restore")) {
+                ForEach(files, id: \.self) { url in
+                    HStack {
+                        Button {
+                            do { pending = try Ledger.decode(Data(contentsOf: url)) } catch {
+                                message = error.localizedDescription
+                            }
+                        } label: {
+                            let t = Double(url.lastPathComponent.split(separator: "-")[0]) ?? 0
+                            VStack(alignment: .leading) {
+                                Text(
+                                    url.lastPathComponent.contains("daily")
+                                        ? L("نسخة يومية", "Daily backup") : L("نسخة استرجاع", "Recovery copy"))
+                                Text(dateOf(t).formatted(date: .abbreviated, time: .standard)).font(.caption)
+                            }
+                        }
+                        Spacer()
+                        ShareLink(item: url) { Image(systemName: "square.and.arrow.up") }
+                    }.buttonStyle(.borderless)
+                        .swipeActions {
+                            Button(role: .destructive) {
+                                deleting = url
+                            } label: {
+                                Image(systemName: "trash")
+                            }
+                        }
+                }
+            }
+            if !message.isEmpty { Text(message).foregroundStyle(.red) }
+        }.onAppear { refresh() }.navigationTitle(L("النسخ والاسترجاع", "Backup & recovery"))
+            .confirmationDialog(
+                L("حفظ نسخة ثم إعادة الضبط؟", "Back up and reset?"),
+                isPresented: Binding(get: { reset > 0 }, set: { if !$0 { reset = 0 } }), titleVisibility: .visible,
+                presenting: Optional(reset)
+            ) { mode in
+                Button(L("تأكيد", "Confirm"), role: .destructive) {
+                    var next = store.db
+                    if mode == 3 {
+                        next = Ledger()
+                    } else if mode == 1 || mode == 2 {
+                        let cut = mode == 2 ? Double.infinity : Date.now.month.ms
+                        next.transactions.removeAll { $0.timestamp < cut }
+                        next.insights.removeAll { $0.timestamp < cut }
+                        for i in next.accounts.indices { next.accounts[i].balanceAt = Date.now.ms }
+                    } else {
+                        return
+                    }
+                    if store.restoring(next) { refresh() }
+                }
+            }
+            .confirmationDialog(
+                L("استبدال البيانات؟", "Replace current data?"),
+                isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+                titleVisibility: .visible, presenting: pending
+            ) { v in
+                Button(L("استرجاع", "Restore"), role: .destructive) { if store.restoring(v) { refresh() } }
+            } message: { v in
+                Text(
+                    L(
+                        "\(v.accounts.count) حساب · \(v.transactions.count) عملية · \(v.stockItems.count) صنف · \(v.invoices.count) فاتورة",
+                        "\(v.accounts.count) accounts · \(v.transactions.count) entries · \(v.stockItems.count) items · \(v.invoices.count) invoices"
+                    ))
+            }
+            .confirmationDialog(
+                L("حذف النسخة نهائيًا؟", "Delete this copy forever?"),
+                isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                titleVisibility: .visible, presenting: deleting
+            ) { url in
+                Button(L("حذف", "Delete"), role: .destructive) {
+                    do {
+                        try FileManager.default.removeItem(at: url)
+                        refresh()
+                    } catch { message = error.localizedDescription }
+                }
+            }
+    }
+    func refresh() { files = store.snapshots }
+}
+struct RuleEditor: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) var dismiss
+    var index: Int?
+    @State var rule: UserRule
+    @State var parts = ""
+    @State var apply = false
+    var prepared: UserRule {
+        var result = rule
+        let words = parts.components(separatedBy: .newlines).map(\.clean).filter { !$0.isEmpty }
+        result.k = words.first ?? ""
+        result.x = Array(words.dropFirst())
+        return result
+    }
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextEditor(text: $parts).frame(minHeight: 90)
+                } header: {
+                    Text(L("كل جزء في سطر", "One pattern per line"))
+                } footer: {
+                    Text(L("يكفي تطابق سطر واحد. استخدم # مكان أي رقم.", "Any line matches. Use # for digits."))
+                }
+                Toggle(
+                    L("ابحث في الرسالة كلها", "Search full message"),
+                    isOn: Binding(get: { rule.m != false }, set: { rule.m = $0 }))
+                Picker(L("الاتجاه", "Direction"), selection: Binding(get: { rule.d ?? "" }, set: { rule.d = $0 })) {
+                    Text(L("الاتنين", "Both")).tag("")
+                    ForEach(Direction.allCases, id: \.self) { d in Text(d.name).tag(d.rawValue) }
+                }
+                Picker(L("التصنيف", "Category"), selection: $rule.c) {
+                    ForEach(store.db.allCategories, id: \.self) { Text(T($0)).tag($0) }
+                }
+                Picker(L("الغرض", "Purpose"), selection: Binding(get: { rule.p ?? "OTHER" }, set: { rule.p = $0 })) {
+                    ForEach(purposes, id: \.self) { Text(purposeName($0)).tag($0) }
+                }
+                TextField(L("الاسم البديل", "Display name"), text: Binding(get: { rule.n ?? "" }, set: { rule.n = $0 }))
+                if !parts.clean.isEmpty {
+                    let selected = store.db.recategorized(prepared)
+                    Toggle(L("طبّق على القديم", "Apply to past entries") + " · \(selected.count)", isOn: $apply)
+                    if apply { ForEach(selected.prefix(8)) { e in EntryRow(entry: e) } }
+                }
+            }.navigationTitle(L("قاعدة التصنيف", "Category rule")).navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    EditBar(enabled: !parts.clean.isEmpty) {
+                        let current = prepared
+                        return store.update { db in
+                            if let index, db.prefs.taxonomy.rules.indices.contains(index) {
+                                db.prefs.taxonomy.rules[index] = current
+                            } else {
+                                db.prefs.taxonomy.rules.insert(current, at: 0)
+                            }
+                            if apply {
+                                let changes = Dictionary(
+                                    uniqueKeysWithValues: db.recategorized(current).map { ($0.id, $0) })
+                                for i in db.transactions.indices {
+                                    if let e = changes[db.transactions[i].id] { db.transactions[i] = e }
+                                }
+                            }
+                        }
+                    }
+                }
+        }.onAppear { parts = ([rule.k] + (rule.x ?? [])).joined(separator: "\n") }
     }
 }

@@ -23,6 +23,13 @@ struct Inbox: View {
                 Text(L("اتسجلت", "Booked")).tag(2)
                 Text(L("المحذوفات", "Trash")).tag(3)
             }.pickerStyle(.segmented).listRowInsets(EdgeInsets())
+            if tab == 0 {
+                NavigationLink {
+                    AlertReview()
+                } label: {
+                    Label(L("راجع الرسايل وصلّح", "Review and repair"), systemImage: "checklist")
+                }
+            }
             if list.isEmpty { EmptyRow(icon: "tray", label: L("مفيش تنبيهات هنا", "No alerts here")) }
             ForEach(list) { i in
                 VStack(alignment: .leading, spacing: 9) {
@@ -105,7 +112,7 @@ struct Inbox: View {
     }
     @ViewBuilder func settlement(_ request: Insight) -> some View {
         let p = Capture(request.body)
-        let candidates = store.db.transactions.filter {
+        let candidates = store.db.visibleEntries.filter {
             $0.requestID == nil && $0.amount == p.amount && $0.currency == p.currency
                 && $0.timestamp >= request.timestamp && $0.personal
         }.sorted { $0.timestamp > $1.timestamp }
@@ -132,7 +139,7 @@ struct Inbox: View {
         let p = Capture(i.body)
         if !p.blocked {
             if p.balance != nil && p.amount == nil && p.direction == nil {
-                let eligible = store.db.accounts.filter {
+                let eligible = store.db.visibleAccounts.filter {
                     $0.currency == p.currency && ($0.balanceAt ?? 0) < i.timestamp
                 }
                 if eligible.isEmpty {
@@ -165,8 +172,13 @@ struct AgentsView: View {
                         "Create a Shortcuts automation for a message from a specific sender or an InstaPay notification if available. Pass its text to Import alert into Geebak, specify the sender and select Run Immediately. If the trigger supplies no text, paste it using + in Alerts."
                     )
                 ).font(.subheadline)
+                Label(L("استيراد رسالة بنك إلى جيبك", "Import bank message into Geebak"), systemImage: "message.fill")
+                Label(
+                    L("استيراد إشعار InstaPay إلى جيبك", "Import InstaPay notification into Geebak"),
+                    systemImage: "bolt.fill")
                 Link(L("افتح الاختصارات", "Open Shortcuts"), destination: URL(string: "shortcuts://")!)
-                NavigationLink(L("راجع الرسايل", "Review messages"), value: Page.inbox)
+                NavigationLink(L("راجع الرسايل وصلّح", "Review and repair")) { AlertReview() }
+                NavigationLink(L("التنبيهات", "Alerts"), value: Page.inbox)
             }
             Section {
                 ForEach(sources.keys.sorted(), id: \.self) { key in
@@ -180,12 +192,12 @@ struct AgentsView: View {
                                     set: { id in store.update { $0.prefs.autoAccounts[key] = id } })
                             ) {
                                 Text(L("مراجعة فقط", "Review only")).tag(Int?.none)
-                                ForEach(store.db.accounts) { a in Text(a.name).tag(Optional(a.id)) }
+                                ForEach(store.db.visibleAccounts) { a in Text(a.name).tag(Optional(a.id)) }
                             }
                         }
                         Text(
                             L("عدد العمليات", "Transactions")
-                                + " · \(store.db.transactions.filter{$0.agentId == key}.count)"
+                                + " · \(store.db.visibleEntries.filter{$0.agentId == key}.count)"
                         ).font(.caption)
                     } label: {
                         Text(sources[key] ?? key)
@@ -196,8 +208,8 @@ struct AgentsView: View {
             } footer: {
                 Text(
                     L(
-                        "اختار الحساب الحقيقي للمصدر. جيبك بيعالج التنبيهات عند فتحه. طلبات الدفع والمبالغ الملتبسة بتفضل للمراجعة.",
-                        "Select the actual account for each source. Alerts are processed when Geebak opens. Requests and ambiguous amounts stay in review."
+                        "اختار الحساب الحقيقي للمصدر. لو الجهاز مقفول التنبيه بيستنى فتح التطبيق. طلبات الدفع والمبالغ الملتبسة بتفضل للمراجعة.",
+                        "Select the actual account for each source. Alerts received while locked wait for the app to open. Requests and ambiguous amounts stay in review."
                     ))
             }
             Section(L("وكلاء التحليل", "Insights")) {
@@ -227,5 +239,101 @@ struct AgentsView: View {
                     store.update { db in if on { db.prefs.disabled.remove(key) } else { db.prefs.disabled.insert(key) }
                     }
                 }))
+    }
+}
+
+struct AlertReview: View {
+    @EnvironmentObject var store: Store
+    @State var checked = Set<Int>()
+    @State var repairs = Set<Int>()
+    @State var confirm = false
+    @State var editor: Insight?
+    @State var summary = ""
+    var body: some View {
+        let db = store.db
+        let waiting = db.insights.filter { $0.waiting && $0.dedupKey.hasPrefix("import|") }
+        let corrections = db.repairCandidates
+        List {
+            Text(
+                L(
+                    "بنراجع النصوص اللي دخلت جيبك بالاختصارات أو اللصق. اختار التعديلات بنفسك. طلبات الدفع والمبالغ اللي عدلتها بإيدك مش هتتغير.",
+                    "Review messages already imported or pasted into Geebak. Select changes to apply. Requests and manually corrected amounts stay untouched."
+                )
+            ).font(.footnote)
+            if !summary.isEmpty { Text(summary).foregroundStyle(Color.mintInk) }
+            if waiting.isEmpty && corrections.isEmpty {
+                EmptyRow(icon: "checkmark.circle", label: L("مفيش تعديلات معلّقة", "Nothing to repair"))
+            }
+            if !corrections.isEmpty {
+                Section(L("تصحيح المبالغ", "Amount corrections")) {
+                    ForEach(corrections) { e in
+                        Button {
+                            if !repairs.insert(e.id).inserted { repairs.remove(e.id) }
+                        } label: {
+                            VStack(alignment: .leading) {
+                                Text(e.rawText ?? "").font(.caption)
+                                HStack {
+                                    Image(systemName: repairs.contains(e.id) ? "checkmark.circle.fill" : "circle")
+                                    Money(e.amount, e.currency)
+                                    Image(systemName: "arrow.forward")
+                                    Money(Capture(e.rawText ?? "").amount ?? 0, e.currency)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Section(L("تنبيهات للمراجعة", "Alerts to review")) {
+                ForEach(waiting) { i in
+                    let p = Capture(i.body)
+                    let e = db.review(i)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(i.body).font(.caption)
+                        if db.pendingAuto(i) {
+                            Button {
+                                if !checked.insert(i.id).inserted { checked.remove(i.id) }
+                            } label: {
+                                HStack {
+                                    Image(systemName: checked.contains(i.id) ? "checkmark.circle.fill" : "circle")
+                                    Text(p.heading)
+                                    Spacer()
+                                    Money(p.amount ?? p.balance ?? 0, p.currency)
+                                }
+                            }
+                            Text(db.account(e.accountId)?.name ?? "").font(.caption)
+                            if let balance = p.balance, p.amount != nil {
+                                LabeledContent(L("الرصيد بعد العملية", "Balance after")) { Money(balance, p.currency) }
+                            }
+                        } else if p.blocked || p.request || (p.amount == nil && p.balance != nil) {
+                            Text(L("راجع من الجرس", "Review in Alerts")).font(.caption)
+                        } else {
+                            Button(
+                                db.possibleDuplicate(e) == nil
+                                    ? L("راجع العملية والحساب", "Review transaction and account")
+                                    : L("ممكن تكون مكررة. راجعها", "Possible duplicate. Review")
+                            ) { editor = i }
+                        }
+                    }
+                }
+            }
+        }.navigationTitle(L("راجع وصلّح", "Review & repair"))
+            .toolbar { Button(L("طبّق", "Apply")) { confirm = true }.disabled(checked.isEmpty && repairs.isEmpty) }
+            .sheet(item: $editor) { i in EntryEditor(entry: store.db.review(i), alert: i) }
+            .confirmationDialog(
+                L("حفظ نسخة وتطبيق المحدد؟", "Create a recovery copy and apply selection?"), isPresented: $confirm,
+                titleVisibility: .visible
+            ) {
+                Button(L("تأكيد", "Confirm")) {
+                    var next = store.db
+                    next.applyRepairs(checked, repairs)
+                    if store.restoring(next) {
+                        checked = []
+                        repairs = []
+                        summary = L(
+                            "تمت المراجعة. الحالات الملتبسة فضلت معلّقة.",
+                            "Review complete. Ambiguous items remain pending.")
+                    }
+                }
+            }
     }
 }

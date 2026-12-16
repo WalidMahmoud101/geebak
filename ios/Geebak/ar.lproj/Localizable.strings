@@ -100,3 +100,10 @@
 "No alert text was provided." = "مفيش نص للتنبيه.";
 "Verification codes are ignored." = "مش بنسجل أكواد التحقق.";
 "Save a bank message or app notification for review in Geebak." = "احفظ رسالة بنك أو إشعار للمراجعة في جيبك.";
+"Import bank message into Geebak" = "استيراد رسالة بنك إلى جيبك";
+"Import InstaPay notification into Geebak" = "استيراد إشعار InstaPay إلى جيبك";
+"Recorded in Geebak." = "اتسجلت في جيبك.";
+"Duplicate alert ignored." = "التنبيه متسجل قبل كده.";
+"This source is turned off." = "المصدر متوقف.";
+"Send one alert at a time." = "ابعت تنبيه واحد في كل مرة.";
+"No completed payment was detected." = "مفيش دفع مؤكد.";

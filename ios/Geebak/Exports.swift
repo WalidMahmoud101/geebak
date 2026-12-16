@@ -13,7 +13,10 @@ import Foundation
 struct SharedFile: Identifiable {
     var id = UUID()
     let url: URL
-    static func make(_ name: String, _ ext: String, _ rows: [[String]], numeric: Set<Int>, subtitle: String = "") throws
+    static func make(
+        _ name: String, _ ext: String, _ rows: [[String]], numeric: Set<Int>, subtitle: String = "",
+        invoice: Bool = false
+    ) throws
         -> SharedFile
     {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -22,7 +25,7 @@ struct SharedFile: Identifiable {
         let url = dir.appendingPathComponent(safe + "." + ext)
         var data = Data()
         switch ext {
-        case "xlsx": data = workbook(rows, numeric: numeric)
+        case "xlsx": data = workbook(rows, numeric: numeric, invoice: invoice)
         #if canImport(UIKit)
             case "pdf": data = pdf(name, subtitle, rows)
         #endif
@@ -82,7 +85,7 @@ struct SharedFile: Identifiable {
             }
         }
     #endif
-    static func workbook(_ rows: [[String]], numeric: Set<Int>) -> Data {
+    static func workbook(_ rows: [[String]], numeric: Set<Int>, invoice: Bool = false) -> Data {
         let ns = "http://schemas.openxmlformats.org"
         let rel = ns + "/officeDocument/2006/relationships"
         let sheetNS = ns + "/spreadsheetml/2006/main"
@@ -95,7 +98,11 @@ struct SharedFile: Identifiable {
             xml += "<row r=\"\(r+1)\">"
             for (col, str) in row.enumerated() {
                 if numeric.contains(col), let value = decimal(str) {
-                    xml += "<c><v>\(value.raw)</v></c>"
+                    if invoice && col == 4 && r == rows.count - 1 && r > 1 {
+                        xml += "<c><f>SUM(E2:E\(r))</f><v>\(value.raw)</v></c>"
+                    } else {
+                        xml += "<c><v>\(value.raw)</v></c>"
+                    }
                 } else {
                     let safe = str.replacingOccurrences(
                         of: #"[\x00-\x08\x0b\x0c\x0e-\x1f]"#, with: "", options: .regularExpression

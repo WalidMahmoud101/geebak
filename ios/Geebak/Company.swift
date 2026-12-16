@@ -12,7 +12,7 @@ struct CompanyView: View {
     }
     var db: Ledger { store.db }
     var items: [Entry] {
-        db.transactions.filter { $0.company && $0.currency == code }.sorted { $0.timestamp > $1.timestamp }
+        db.visibleEntries.filter { $0.company && $0.currency == code }.sorted { $0.timestamp > $1.timestamp }
     }
     var pending: [Entry] { items.filter { $0.reimbursedAt == nil } }
     var chosen: [Entry] { selected.isEmpty ? pending : items.filter { selected.contains($0.id) } }
@@ -20,7 +20,9 @@ struct CompanyView: View {
         CanvasPage {
             HStack {
                 Picker(L("العملة", "Currency"), selection: $code) {
-                    ForEach(Array(Set(currencies + db.transactions.map(\.currency))).sorted(), id: \.self) { Text($0) }
+                    ForEach(Array(Set(currencies + db.visibleEntries.map(\.currency))).sorted(), id: \.self) {
+                        Text($0)
+                    }
                 }
                 .onChange(of: code) { _, _ in selected = [] }
                 Spacer()
@@ -63,12 +65,16 @@ struct CompanyView: View {
                         ).background(.white, in: RoundedRectangle(cornerRadius: 15))
                 }.disabled(chosen.isEmpty)
             }.hero()
+            CompanyMatches(code: code, pending: pending)
             NavigationLink(value: Page.invoices) {
                 ToolRow(
                     title: L("الفواتير المحفوظة", "Saved invoices"), subtitle: "\(db.invoices.count)",
                     icon: "doc.text.fill", color: .blue
                 ).card()
             }.buttonStyle(.plain)
+            LabeledContent(L("الصافي بعد العهدة", "Net after company funds")) {
+                Money(pending.reduce(0) { $0 + $1.amount } - db.custody(code), code)
+            }.card()
             DisclosureGroup {
                 HStack {
                     Button(T(advance)) { sheet = .advance }
@@ -178,7 +184,8 @@ struct CompanyAction: View {
                         }
                         if mode != .refund || method == 1 {
                             accountPicker(
-                                L("الحساب", "Account"), $account, store.db.accounts.filter { $0.currency == code })
+                                L("الحساب", "Account"), $account,
+                                store.db.visibleAccounts.filter { $0.currency == code })
                         }
                     }
                     let picked = ids
@@ -295,7 +302,8 @@ struct InvoiceDetail: View {
             invoice.employee,
         ])
         do {
-            let result = try SharedFile.make(invoice.number, format, rows, numeric: [2, 3, 4], subtitle: sub)
+            let result = try SharedFile.make(
+                invoice.number, format, rows, numeric: [2, 3, 4], subtitle: sub, invoice: true)
             if printNow {
                 let controller = UIPrintInteractionController.shared
                 controller.printingItem = result.url
@@ -304,5 +312,64 @@ struct InvoiceDetail: View {
                 file = result
             }
         } catch { failed = true }
+    }
+}
+
+struct CompanyMatches: View {
+    @EnvironmentObject var store: Store
+    let code: String
+    let pending: [Entry]
+    @State var selected: Entry?
+    var matches: [Entry] {
+        guard let start = pending.map(\.timestamp).min() else { return [] }
+        let sum = pending.reduce(Decimal.zero) { $0 + $1.amount }
+        return store.db.visibleEntries.filter {
+            $0.direction == .income && $0.personal && !$0.topUp && $0.timestamp >= start && $0.currency == code
+                && $0.amount <= sum && $0.category != "مرتب"
+        }.sorted { $0.timestamp > $1.timestamp }
+    }
+    var body: some View {
+        if !pending.isEmpty && !matches.isEmpty {
+            DisclosureGroup {
+                ForEach(matches) { e in
+                    Button {
+                        selected = e
+                    } label: {
+                        EntryRow(entry: e, account: store.db.account(e.accountId))
+                    }.buttonStyle(.plain).padding(.top, 8)
+                }
+            } label: {
+                Label(L("طابق تحويل وصل لك", "Match a received transfer"), systemImage: "arrow.triangle.2.circlepath")
+                    .font(.headline)
+            }.card()
+                .sheet(item: $selected) { e in
+                    let entries = store.db.settlements(for: e)
+                    NavigationStack {
+                        List {
+                            EntryRow(entry: e)
+                            if entries.isEmpty {
+                                Text(
+                                    L(
+                                        "مفيش مجموعة مستحقات بنفس مبلغ التحويل.",
+                                        "No outstanding expenses add up to this transfer."))
+                            } else {
+                                Section(L("البنود المقترحة", "Suggested expenses")) {
+                                    ForEach(entries) { item in EntryRow(entry: item) }
+                                }
+                                Text(
+                                    L(
+                                        "هيتسجل التحويل كاسترداد شركة من غير ما نضيف الفلوس تاني.",
+                                        "This marks the existing transfer as a reimbursement without crediting your account again."
+                                    ))
+                                Button(L("تأكيد التسوية", "Confirm settlement")) {
+                                    if store.update({ $0.reconcile(e.id) }) { selected = nil }
+                                }
+                            }
+                        }.navigationTitle(L("مطابقة التحويل", "Match transfer")).toolbar {
+                            Button(L("إغلاق", "Close")) { selected = nil }
+                        }
+                    }
+                }
+        }
     }
 }

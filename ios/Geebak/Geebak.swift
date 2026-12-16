@@ -58,6 +58,7 @@ final class Store: ObservableObject {
         }
     }
     func drain() {
+        autoBackup()
         let items = ImportedAlert.load().reversed()
         guard !locked else { return }
         if items.isEmpty {
@@ -107,9 +108,6 @@ struct GeebakApp: App {
                 .environmentObject(store)
                 .environment(\.locale, Locale(identifier: arabic ? "ar_EG" : "en_GB"))
                 .environment(\.layoutDirection, arabic ? .rightToLeft : .leftToRight)
-                .onReceive(NotificationCenter.default.publisher(for: .inboxChanged).receive(on: RunLoop.main)) { _ in
-                    store.drain()
-                }
                 .task {
                     store.drain()
                     await store.refreshIfNeeded()
@@ -196,5 +194,46 @@ struct RootView: View {
             }.frame(maxWidth: .infinity, minHeight: 50).contentShape(Rectangle())
         }.foregroundStyle(store.tab == index ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
             .accessibilityAddTraits(store.tab == index ? .isSelected : [])
+    }
+}
+
+extension Store {
+    private var storage: URL { file.deletingLastPathComponent().appendingPathComponent("Recovery", isDirectory: true) }
+    var snapshots: [URL] {
+        ((try? FileManager.default.contentsOfDirectory(at: storage, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent > $1.lastPathComponent }
+    }
+    func checkpoint(_ daily: Bool = false) throws {
+        guard !locked else { throw CocoaError(.fileReadCorruptFile) }
+        let dir = storage
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appendingPathComponent(
+            String(Int64(daily ? Date.now.day.ms : Date.now.ms)) + (daily ? "-daily.json" : "-before.json"))
+        guard !FileManager.default.fileExists(atPath: url.path) else { return }
+        try JSONEncoder().encode(db).write(to: url, options: [.atomic, .completeFileProtection])
+        if daily {
+            for item in snapshots.filter({ $0.lastPathComponent.hasSuffix("-daily.json") }).dropFirst(7) {
+                try FileManager.default.removeItem(at: item)
+            }
+        }
+    }
+    func autoBackup() {
+        guard !locked, UserDefaults.standard.bool(forKey: "dailyBackup"),
+            FileManager.default.fileExists(atPath: file.path)
+        else { return }
+        do { try checkpoint(true) } catch { self.error = error.localizedDescription }
+    }
+    func restoring(_ value: Ledger) -> Bool {
+        do {
+            if !locked { try checkpoint() }
+            if replace(value) {
+                filter = TxnFilter()
+                return true
+            }
+        } catch { self.error = error.localizedDescription }
+        return false
+    }
+    func eraseRecovery() throws {
+        if FileManager.default.fileExists(atPath: storage.path) { try FileManager.default.removeItem(at: storage) }
     }
 }

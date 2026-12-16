@@ -40,8 +40,7 @@ struct MonthBar: View {
         HStack {
             HStack {
                 Button {
-                    store.filter.period = 0
-                    store.filter.month = store.filter.month.offset(-1)
+                    store.filter = store.filter.shifted(-1)
                 } label: {
                     Image(systemName: "chevron.backward").frame(width: 40, height: 46)
                 }
@@ -53,13 +52,21 @@ struct MonthBar: View {
                     if store.filter.period == 0 {
                         Text(store.filter.month, format: .dateTime.month(.wide).year())
                     } else {
-                        Text(store.filter.period == 1 ? L("كل الفترات", "All time") : L("فترة محددة", "Date range"))
+                        if store.filter.period == 2 {
+                            Text(
+                                store.filter.start.formatted(date: .numeric, time: .omitted) + " – "
+                                    + store.filter.end.formatted(date: .numeric, time: .omitted)
+                            ).font(.caption)
+                        } else {
+                            Text(
+                                TxnFilter.periodTitles.indices.contains(store.filter.period)
+                                    ? TxnFilter.periodTitles[store.filter.period] : "")
+                        }
                     }
                 }.foregroundStyle(.primary).font(.subheadline.bold())
                 Spacer()
                 Button {
-                    store.filter.period = 0
-                    store.filter.month = store.filter.month.offset(1)
+                    store.filter = store.filter.shifted(1)
                 } label: {
                     Image(systemName: "chevron.forward").frame(width: 40, height: 46)
                 }
@@ -84,47 +91,69 @@ struct FilterView: View {
                 if !store.db.prefs.filters.isEmpty {
                     Section(L("فلاتر محفوظة", "Saved filters")) {
                         ForEach(store.db.prefs.filters.keys.sorted(), id: \.self) { key in
-                            Button(key) { if let f = store.db.prefs.filters[key] { value = f } }
-                                .swipeActions {
-                                    Button(role: .destructive) {
-                                        store.update { $0.prefs.filters.removeValue(forKey: key) }
-                                    } label: {
-                                        Image(systemName: "trash")
-                                    }
+                            Button(key) {
+                                if let f = store.db.prefs.filters[key] {
+                                    value = f
+                                    value.expandSelections()
                                 }
+                            }
+                            .swipeActions {
+                                Button(role: .destructive) {
+                                    store.update { $0.prefs.filters.removeValue(forKey: key) }
+                                } label: {
+                                    Image(systemName: "trash")
+                                }
+                            }
                         }
                     }
                 }
                 Picker(L("الفترة", "Period"), selection: $value.period) {
-                    Text(L("شهر", "Month")).tag(0)
-                    Text(L("الكل", "All")).tag(1)
-                    Text(L("فترة", "Range")).tag(2)
-                }.pickerStyle(.segmented)
+                    ForEach(TxnFilter.periodTitles.indices, id: \.self) { n in Text(TxnFilter.periodTitles[n]).tag(n) }
+                }
+                if value.period == 0 {
+                    DatePicker(
+                        L("شهر يضم اليوم", "Month containing"), selection: $value.month, displayedComponents: .date)
+                }
                 if value.period == 2 {
                     DatePicker(L("من", "From"), selection: $value.start, displayedComponents: .date)
                     DatePicker(
                         L("إلى", "To"), selection: $value.end, in: value.start.day..., displayedComponents: .date)
                 }
                 TextField(L("اسم، ملاحظة أو رقم فاتورة", "Name, note or invoice number"), text: $value.query)
-                Picker(L("الحساب", "Account"), selection: $value.account) {
-                    Text(L("الكل", "All")).tag(Int?.none)
-                    ForEach(store.db.accounts) { a in Text(a.name).tag(Optional(a.id)) }
-                }
+                MultiFilter(
+                    title: L("الحسابات", "Accounts"),
+                    options: store.db.visibleAccounts.map { ($0.id, $0.name) } + [(-1, L("بدون حساب", "No account"))],
+                    selection: $value.multiAccounts)
                 Picker(L("الاتجاه", "Direction"), selection: $value.direction) {
                     Text(L("الكل", "All")).tag(Direction?.none)
                     ForEach(Direction.allCases, id: \.self) { d in Text(d.name).tag(Optional(d)) }
                 }
                 choices(L("العملة", "Currency"), $value.currency, currencies)
-                choices(L("الغرض", "Purpose"), $value.purpose, purposes)
-                choices(L("التصنيف", "Category"), $value.category, store.db.allCategories)
-                choices(L("المصدر", "Source"), $value.source, ["MANUAL", "SMS", "NOTIFICATION"])
+                MultiFilter(
+                    title: L("الأغراض", "Purposes"), options: purposes.map { ($0, purposeName($0)) },
+                    selection: $value.multiPurposes)
+                MultiFilter(
+                    title: L("التصنيفات", "Categories"), options: store.db.allCategories.map { ($0, T($0)) },
+                    selection: $value.multiCategories)
+                MultiFilter(
+                    title: L("المصادر", "Sources"),
+                    options: [
+                        ("MANUAL", L("يدوي", "Manual")), ("SMS", L("رسائل", "SMS")),
+                        ("NOTIFICATION", L("إشعارات", "Notifications")),
+                    ], selection: $value.multiSources)
+                Toggle(
+                    L("المخفي فقط", "Only excluded"),
+                    isOn: Binding(get: { value.onlyExcluded == true }, set: { value.onlyExcluded = $0 }))
+                Toggle(
+                    L("الدخل من غير إيداعات الصناديق", "Income without pocket top-ups"),
+                    isOn: Binding(get: { value.realIncome == true }, set: { value.realIncome = $0 }))
                 AmountField(label: L("الحد الأدنى", "Minimum"), value: $value.min)
                 AmountField(label: L("الحد الأقصى", "Maximum"), value: $value.max)
                 Toggle(L("إظهار المستبعد", "Include excluded"), isOn: $value.excluded)
                 Toggle(L("إظهار مصاريف الشركة", "Include company"), isOn: $value.company)
                 TextField(L("اسم لحفظ الفلتر (اختياري)", "Filter name to save (optional)"), text: $name)
                 Button(L("مسح الفلاتر", "Reset filters")) { value = TxnFilter() }
-            }.navigationTitle(L("فلترة", "Filters")).toolbar {
+            }.onAppear { value.expandSelections() }.navigationTitle(L("فلترة", "Filters")).toolbar {
                 EditBar {
                     if !name.clean.isEmpty && !store.update({ $0.prefs.filters[name.clean] = value }) { return false }
                     store.filter = value
@@ -146,7 +175,7 @@ struct Transactions: View {
     @State var selection = Set<Int>()
     @State var picking = false
     var body: some View {
-        let entries = store.db.transactions.filter(store.filter.accepts).sorted { $0.timestamp > $1.timestamp }
+        let entries = store.filter.apply(store.db.visibleEntries).sorted { $0.timestamp > $1.timestamp }
         let groups = Dictionary(grouping: entries, by: { $0.date.day })
         CanvasPage {
             HStack {
@@ -249,7 +278,7 @@ struct Reports: View {
     @State var file: SharedFile?
     @AppStorage("hideBalances") var hidden = false
     var body: some View {
-        let all = store.db.transactions.filter(store.filter.accepts)
+        let all = store.filter.apply(store.db.visibleEntries)
         let groups = Dictionary(grouping: all.filter(\.personal), by: \.currency)
         CanvasPage {
             HStack {
@@ -275,6 +304,7 @@ struct Reports: View {
                 Text(L("تحليل", "Analysis")).tag(2)
             }.pickerStyle(.segmented)
             FlowSummary(entries: all)
+            Comparison(entries: all, filter: store.filter)
             if groups.isEmpty {
                 EmptyRow(
                     icon: "chart.bar",
@@ -312,7 +342,7 @@ struct Reports: View {
                     x.excluded = true
                     return x
                 }
-                let other = store.db.transactions.filter { !$0.personal && f.accepts($0) }
+                let other = f.apply(store.db.visibleEntries).filter { !$0.personal }
                 ForEach(Set(other.map(\.currency)).sorted(), id: \.self) { k in
                     breakdown(
                         L("برّه الحساب", "Outside totals"),
@@ -418,5 +448,76 @@ struct Budgets: View {
                 }
             }.disabled(limits.values.contains { !$0.isEmpty && (decimal($0) ?? -1) < 0 })
         }
+    }
+}
+
+struct MultiFilter<Key: Hashable>: View {
+    let title: String
+    let options: [(Key, String)]
+    @Binding var selection: Set<Key>?
+    var body: some View {
+        DisclosureGroup {
+            ForEach(options, id: \.0) { option in
+                Button {
+                    var s = selection ?? []
+                    if !s.insert(option.0).inserted { s.remove(option.0) }
+                    selection = s.isEmpty ? nil : s
+                } label: {
+                    HStack {
+                        Text(option.1)
+                        Spacer()
+                        Image(systemName: selection?.contains(option.0) == true ? "checkmark.circle.fill" : "circle")
+                    }
+                }
+            }
+        } label: {
+            LabeledContent(title, value: selection?.isEmpty == false ? "\(selection?.count ?? 0)" : L("الكل", "All"))
+        }
+    }
+}
+struct Comparison: View {
+    @EnvironmentObject var store: Store
+    let entries: [Entry]
+    let filter: TxnFilter
+    var body: some View {
+        if filter.period != 1 {
+            let prev = filter.shifted(-1, comparison: true)
+            let before = prev.apply(store.db.visibleEntries).filter(\.personal)
+            let now = entries.filter(\.personal)
+            let codes = Set((before + now).map(\.currency)).sorted()
+            if !codes.isEmpty {
+                DisclosureGroup {
+                    if let range = prev.bounds() {
+                        Text(
+                            range.lowerBound.formatted(date: .numeric, time: .omitted) + " – "
+                                + range.upperBound.offset(-1, .day).formatted(date: .numeric, time: .omitted)
+                        ).font(.caption).foregroundStyle(.secondary)
+                    }
+                    ForEach(codes, id: \.self) { code in
+                        ForEach(Direction.allCases, id: \.self) { dir in
+                            let a = sum(before, code, dir)
+                            let b = sum(now, code, dir)
+                            HStack {
+                                Text(dir.name)
+                                Spacer()
+                                Money(a, code)
+                                Image(systemName: "arrow.forward")
+                                Money(b, code).bold()
+                            }.font(.footnote).padding(.top, 8)
+                            LabeledContent(L("الفرق", "Change")) {
+                                Money(b - a, code, plus: true).foregroundStyle(
+                                    (b >= a) == (dir == .income) ? Color.mintInk : Color.orange)
+                            }.font(.caption)
+                        }
+                    }
+                } label: {
+                    Label(L("مقارنة بالفترة السابقة", "Compare with previous period"), systemImage: "chart.bar.xaxis")
+                        .font(.subheadline.bold())
+                }.card()
+            }
+        }
+    }
+    func sum(_ entries: [Entry], _ c: String, _ d: Direction) -> Decimal {
+        entries.filter { $0.direction == d && $0.currency == c }.reduce(0) { $0 + $1.amount }
     }
 }

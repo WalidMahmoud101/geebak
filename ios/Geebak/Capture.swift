@@ -21,8 +21,13 @@ struct Capture {
             || s.matches(
                 #"\b(failed|declined|unsuccessful|rejected|cancelled|pending|expired|reversed|not paid)\b|لم يتم|مرفوض|قيد التنفيذ|فشل|تم الغاء|انتهت صلاحي"#
             )
+        if s.matches(
+            #"\b(?:cashback offer|discount|win a|special offer|promo code|subscribe now)\b|عرض لفتره|كود الخصم|اشترك الان|فرصه تكسب"#
+        ) {
+            blocked = true
+        }
         if blocked { return }
-        let prefix = s.components(separatedBy: "\n").first ?? s
+        let prefix = input.components(separatedBy: "\n").first?.key ?? s
         let hits = android.agents.compactMap { id, words -> (String, Int)? in
             let positions = words.compactMap { word -> Int? in
                 let pattern = #"(?<![a-z])"# + NSRegularExpression.escapedPattern(for: word.key) + #"(?![a-z])"#
@@ -115,6 +120,14 @@ struct Capture {
             }
         }
         if request { balance = nil }
+        if party == nil {
+            let who = input.groups(
+                #"(?i)(?:\bfrom |\bat |\bto | من | الي | إلى | لدي | لدى )([\p{L}\d_ .@-]{2,60}?)(?=\s+(?:on|using|balance|ref|يوم|بتاريخ|رصيد|بمبلغ|الرصيد)\b|[,،\n]|$)"#
+            )
+            if let merchant = who.first?[1].clean, !merchant.matches(#"^\d+$|حسابك|رصيدك|your account"#) {
+                party = merchant
+            }
+        }
     }
     var heading: String {
         if blocked { return L("عملية غير مؤكدة", "Unconfirmed activity") }
@@ -156,6 +169,7 @@ extension Ledger {
         let p = Capture(i.body)
         var e = draft(p.direction ?? .expense)
         e.accountId = prefs.autoAccounts[i.agentId]
+        if account(e.accountId)?.hidden == true || account(e.accountId)?.currency != p.currency { e.accountId = nil }
         e.amount = p.amount ?? 0
         e.balanceAfter = p.balance
         e.currency = p.currency
@@ -212,14 +226,16 @@ extension Ledger {
             id: insights.nextID, agentId: p.agent, title: p.heading, body: text, timestamp: date.ms, dedupKey: key)
         insights.append(item)
         guard trusted, p.agent != "other_banks", !p.blocked, !p.request, !p.uncertain,
-            let account = account(prefs.autoAccounts[p.agent]),
+            let account = account(prefs.autoAccounts[p.agent]), account.hidden != true,
             account.currency == p.currency, (account.balanceAt ?? 0) < date.ms
         else { return }
         if let amount = p.amount, amount > 0, p.direction != nil {
             var e = review(item)
             guard possibleDuplicate(e) == nil else { return }
             let matches = matchingRequests(e)
-            if matches.count == 1, let match = matches.first, let party = p.party, Capture(match.body).party == party {
+            if matches.count == 1, let match = matches.first, let party = p.party, party.hasSuffix("@instapay"),
+                Capture(match.body).party == party
+            {
                 e.requestID = match.id
             }
             book(e, insight: item.id, useBalance: true)
@@ -273,7 +289,7 @@ extension Ledger {
         {
             insights.append(n)
         }
-        let expenses = transactions.filter {
+        let expenses = visibleEntries.filter {
             $0.personal && $0.direction == .expense && $0.date >= now.month.offset(-2)
         }
         for e in expenses where e.date >= now.day {
@@ -292,6 +308,47 @@ extension Ledger {
                     L("دفعة شهرية متكررة", "Recurring monthly payment"), merchant)
             {
                 insights.append(n)
+            }
+        }
+    }
+}
+
+extension Ledger {
+    var repairCandidates: [Entry] {
+        visibleEntries.filter { e in
+            guard e.amountEdited != true, e.linkedIDs == nil, e.requestID == nil, let raw = e.rawText else {
+                return false
+            }
+            let p = Capture(raw)
+            guard !p.request, !p.blocked, !p.uncertain, p.currency == e.currency, p.direction == e.direction,
+                let amount = p.amount, amount > 0
+            else { return false }
+            return amount != e.amount
+        }
+    }
+    func pendingAuto(_ i: Insight) -> Bool {
+        guard i.waiting, i.dedupKey.hasPrefix("import|"), i.agentId != "other_banks",
+            !prefs.disabled.contains(i.agentId),
+            let a = account(prefs.autoAccounts[i.agentId]), a.hidden != true, (a.balanceAt ?? 0) < i.timestamp
+        else { return false }
+        let p = Capture(i.body)
+        guard !p.request, !p.blocked, !p.uncertain, p.currency == a.currency else { return false }
+        if p.amount == nil { return p.balance != nil && p.direction == nil }
+        return p.direction != nil && (p.amount ?? 0) > 0 && possibleDuplicate(review(i)) == nil
+    }
+    mutating func applyRepairs(_ ids: Set<Int>, _ corrections: Set<Int>) {
+        for var e in repairCandidates where corrections.contains(e.id) {
+            guard let amount = Capture(e.rawText ?? "").amount else { continue }
+            e.amount = amount
+            save(e)
+        }
+        for item in insights.sorted(by: { $0.timestamp < $1.timestamp })
+        where ids.contains(item.id) && pendingAuto(item) {
+            let e = review(item)
+            if e.amount > 0 {
+                book(e, insight: item.id, useBalance: true)
+            } else if let id = e.accountId {
+                setBalance(item, id)
             }
         }
     }

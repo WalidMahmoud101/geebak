@@ -85,39 +85,53 @@ struct VoiceView: View {
     @StateObject var voice = VoiceRecorder()
     @State var editor: Entry?
     @State var start = true
+    @State var saved = false
     var candidates: [Entry] {
         let db = store.db
-        return voice.text.digits.replacingOccurrences(
-            of: #"\s+(?:and |و)(?=صرفت|دفعت|اشتريت|استلمت|قبضت|paid|spent|received|\d)"#, with: "\n",
-            options: [.regularExpression, .caseInsensitive]
-        )
-        .components(separatedBy: CharacterSet(charactersIn: "\n؛;،")).enumerated().compactMap { index, line in
-            guard let match = line.groups(#"\d+(?:[.,]\d+)*"#).first?.first, let amount = decimal(match), amount > 0
-            else { return nil }
-            let p = Capture(line)
-            guard !p.request && !p.blocked && p.balance == nil else { return nil }
-            let dir = p.direction ?? .expense
-            var e = db.draft(dir, company: dir == .expense && (company || line.key.matches("الشركه|company")))
-            e.id += index
-            e.amount = p.amount ?? amount
-            e.merchant = line.replacingOccurrences(of: match, with: "").clean
-            if let a = db.accounts.first(where: { line.key.contains($0.name.key) }) {
-                e.accountId = a.id
-                e.currency = a.currency
+        return voice.text.components(separatedBy: .newlines).map(spokenDigits).joined(separator: "\n")
+            .replacingOccurrences(
+                of: #"\s+(?:and |و)(?=صرفت|دفعت|اشتريت|استلمت|قبضت|paid|spent|received|\d)"#, with: "\n",
+                options: [.regularExpression, .caseInsensitive]
+            )
+            .components(separatedBy: CharacterSet(charactersIn: "\n؛;،")).enumerated().compactMap { index, line in
+                guard let match = line.groups(#"\d+(?:[.,]\d+)*"#).first?.first, let amount = decimal(match), amount > 0
+                else { return nil }
+                let p = Capture(line)
+                guard !p.request && !p.blocked && p.balance == nil else { return nil }
+                let dir =
+                    line.key.matches(
+                        "اتبعتلي|جالي|جاتلي|رجعلي|اضف|ضيفلي|المرتب|اتحول لي|اتضافلي|حولي|حط في|paid me|reimbursed")
+                    ? Direction.income : (p.direction ?? .expense)
+                var e = db.draft(dir, company: dir == .expense && (company || line.key.matches("الشركه|company")))
+                e.id += index
+                e.amount = p.amount ?? amount
+                e.merchant = line.replacingOccurrences(of: match, with: "").clean
+                if let a = db.visibleAccounts.first(where: { line.key.contains($0.name.key) }) {
+                    e.accountId = a.id
+                    e.currency = a.currency
+                }
+                if p.amount != nil && e.currency != p.currency {
+                    e.currency = p.currency
+                    e.accountId = nil
+                }
+                db.classify(&e)
+                if line.key.matches("امبارح|امس|yesterday") { e.timestamp = Date.now.offset(-1, .day).ms }
+                if line.key.matches("للبيت|للمنزل|for home") { e.purpose = "HOME" }
+                if line.key.matches("للعربيه|for the car") { e.purpose = "CAR" }
+                if line.key.matches("للشغل|for work") { e.purpose = "WORK" }
+                return e
             }
-            if p.amount != nil && e.currency != p.currency {
-                e.currency = p.currency
-                e.accountId = nil
-            }
-            db.classify(&e)
-            return e
-        }
     }
     var body: some View {
         NavigationStack {
             Form {
                 Button {
-                    if voice.recording { voice.stop() } else { start.toggle() }
+                    if voice.recording {
+                        voice.stop()
+                        if store.db.prefs.voiceAuto && !candidates.isEmpty { saveVoice(candidates) }
+                    } else {
+                        start.toggle()
+                    }
                 } label: {
                     Label(
                         voice.recording ? L("إيقاف التسجيل", "Stop recording") : L("سجّل تاني", "Record again"),
@@ -137,6 +151,11 @@ struct VoiceView: View {
                         "راجع كل عملية قبل الحفظ. تقدر تكتب أكتر من عملية، كل واحدة في سطر.",
                         "Review before saving. Enter one transaction per line.")
                 ).font(.caption)
+                Toggle(
+                    L("حفظ عند الضغط على إيقاف", "Save when I tap Stop"),
+                    isOn: Binding(
+                        get: { store.db.prefs.voiceAuto }, set: { value in store.update { $0.prefs.voiceAuto = value } }
+                    ))
                 let list = candidates
                 ForEach(list) { e in
                     Button {
@@ -149,14 +168,7 @@ struct VoiceView: View {
                 if !list.isEmpty {
                     Button(L("حفظ الكل", "Save all")) {
                         voice.stop()
-                        if store.update({ db in
-                            for var e in list {
-                                e.id = db.transactions.nextID
-                                db.save(e)
-                            }
-                        }) {
-                            dismiss()
-                        }
+                        saveVoice(list)
                     }.disabled(voice.recording)
                 }
             }.navigationTitle(L("سجّل بصوتك", "Voice entry"))
@@ -164,6 +176,18 @@ struct VoiceView: View {
                 .task(id: start) { await voice.start() }
                 .onDisappear { voice.stop() }
                 .sheet(item: $editor, onDismiss: { dismiss() }) { EntryEditor(entry: $0, fresh: true) }
+        }
+    }
+    func saveVoice(_ list: [Entry]) {
+        guard !saved else { return }
+        if store.update({ db in
+            for var e in list {
+                e.id = db.transactions.nextID
+                db.save(e)
+            }
+        }) {
+            saved = true
+            dismiss()
         }
     }
 }

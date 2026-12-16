@@ -13,17 +13,23 @@ struct Home: View {
             HStack(spacing: 8) {
                 action(L("مصروف", "Expense"), "minus", .orange) { editor = db.draft() }
                 action(L("إضافة فلوس", "Add money"), "plus", .mintInk) { editor = db.draft(.income) }
-                let count = db.transactions.filter { $0.company && $0.reimbursedAt == nil }.count
+                let count = db.visibleEntries.filter { $0.company && $0.reimbursedAt == nil }.count
                 action(L("الشركة", "Company") + (count > 0 ? " (\(count))" : ""), "briefcase.fill", .indigo) {
                     store.path.append(.company)
                 }
             }
             services
+            if let latest = db.insights.last(where: { $0.waiting && !$0.isRequest && !$0.dedupKey.hasPrefix("import|") }
+            ) {
+                NavigationLink(value: Page.inbox) {
+                    ToolRow(title: latest.title, subtitle: latest.body, icon: "bell.badge.fill", color: .orange).card()
+                }.buttonStyle(.plain)
+            }
             SectionTitle(title: L("فلوسك في كل حساب", "Your accounts")) {
                 Button(L("الكل", "All")) { store.visit(3) }
             }
             VStack(spacing: 14) {
-                if db.accounts.isEmpty {
+                if db.visibleAccounts.isEmpty {
                     Button {
                         account = db.blankAccount
                     } label: {
@@ -32,8 +38,8 @@ struct Home: View {
                             subtitle: L("بنك، محفظة، كارت أو كاش", "Bank, wallet, card or cash"), icon: "plus")
                     }
                 }
-                ForEach(db.accounts.prefix(5)) { a in
-                    if a.id != db.accounts.first?.id { Divider() }
+                ForEach(db.visibleAccounts.prefix(5)) { a in
+                    if a.id != db.visibleAccounts.first?.id { Divider() }
                     Button {
                         account = a
                     } label: {
@@ -47,12 +53,13 @@ struct Home: View {
                     store.visit(2)
                 }
             }
-            let month = db.transactions.filter { $0.date.month == Date.now.month && $0.personal }
+            let month = db.visibleEntries.filter { $0.date.month == Date.now.month && $0.personal }
+            MonthlyPockets(entries: month, editor: $editor)
             FlowSummary(entries: month)
             SectionTitle(title: L("آخر العمليات", "Recent transactions")) {
                 Button(L("الكل", "All")) { store.choose() }
             }
-            let recent = db.transactions.filter(\.personal).sorted { $0.timestamp > $1.timestamp }.prefix(6)
+            let recent = db.visibleEntries.filter(\.personal).sorted { $0.timestamp > $1.timestamp }.prefix(6)
             VStack(spacing: 13) {
                 if recent.isEmpty {
                     EmptyRow(
@@ -170,7 +177,7 @@ struct BalanceHero: View {
     var body: some View {
         let db = store.db
         let target = db.prefs.rate(code) == nil ? "EGP" : code
-        let values = db.accounts.filter(\.counts).compactMap { db.converted($0.balance, $0.currency, target) }
+        let values = db.visibleAccounts.filter(\.counts).compactMap { db.converted($0.balance, $0.currency, target) }
         let total = values.reduce(Decimal.zero, +)
         let other = target == "EGP" ? "USD" : "EGP"
         VStack(alignment: .leading, spacing: 10) {
@@ -187,7 +194,12 @@ struct BalanceHero: View {
                 Spacer()
                 Eye()
             }
-            Money(total, target).font(.system(size: 36, weight: .bold, design: .rounded))
+            Button {
+                if db.prefs.rate(other) != nil { withAnimation { code = other } } else { store.path.append(.rates) }
+            } label: {
+                Money(total, target).font(.system(size: 36, weight: .bold, design: .rounded)).contentTransition(
+                    .numericText())
+            }
             if let alt = db.converted(total, target, other) {
                 HStack(spacing: 4) {
                     Text("≈")
@@ -197,11 +209,11 @@ struct BalanceHero: View {
             Divider().overlay(.white.opacity(0.23))
             HStack {
                 Text(L("\(values.count) حساب", "\(values.count) accounts"))
-                if values.count < db.accounts.count {
+                if values.count < db.visibleAccounts.count {
                     Text(
                         L(
-                            "· \(db.accounts.count-values.count) خارج الإجمالي",
-                            "· \(db.accounts.count-values.count) excluded")
+                            "· \(db.visibleAccounts.count-values.count) خارج الإجمالي",
+                            "· \(db.visibleAccounts.count-values.count) excluded")
                     ).foregroundStyle(Color.yellow)
                 }
                 Spacer()
@@ -219,13 +231,13 @@ struct NetView: View {
     @EnvironmentObject var store: Store
     var body: some View {
         List {
-            let totals = Dictionary(grouping: store.db.accounts.filter(\.counts), by: \.currency)
+            let totals = Dictionary(grouping: store.db.visibleAccounts.filter(\.counts), by: \.currency)
             Section(L("الأرصدة المؤكدة", "Confirmed balances")) {
                 ForEach(totals.keys.sorted(), id: \.self) { k in
                     LabeledContent(k) { Money((totals[k] ?? []).reduce(0) { $0 + $1.balance }, k) }
                 }
             }
-            ForEach(store.db.accounts) { a in
+            ForEach(store.db.visibleAccounts) { a in
                 AccountRow(account: a)
                 if a.counts && store.db.prefs.rate(a.currency) == nil {
                     NavigationLink(L("حدّث سعر الصرف عشان يتحسب", "Add exchange rate to include"), value: Page.rates)
@@ -233,5 +245,102 @@ struct NetView: View {
             }
             Button(L("إدارة الحسابات", "Manage accounts")) { store.visit(3) }
         }.navigationTitle(L("تفاصيل الإجمالي", "Balance breakdown"))
+    }
+}
+
+struct MonthlyPockets: View {
+    @EnvironmentObject var store: Store
+    let entries: [Entry]
+    @Binding var editor: Entry?
+    var body: some View {
+        VStack(spacing: 12) {
+            let income = entries.filter { $0.direction == .income && !$0.topUp }
+            Button {
+                var f = TxnFilter()
+                f.realIncome = true
+                store.filter = f
+                store.visit(1)
+            } label: {
+                HStack {
+                    BadgeIcon(icon: "banknote.fill")
+                    Text(L("الدخل", "Income")).bold()
+                    Spacer()
+                    VStack(alignment: .trailing) {
+                        ForEach(Set(income.map(\.currency)).sorted(), id: \.self) { c in
+                            Money(income.filter { $0.currency == c }.reduce(0) { $0 + $1.amount }, c, plus: true)
+                                .foregroundStyle(Color.mintInk)
+                        }
+                        if income.isEmpty { Money(0) }
+                    }
+                }.contentShape(Rectangle())
+            }
+            ForEach(purposes, id: \.self) { p in
+                let mine = entries.filter { $0.group == p && ($0.direction == .expense || $0.topUp) }
+                let budget = store.db.budgets.first { $0.category == p }?.limit ?? 0
+                if !mine.isEmpty || ["HOME", "WORK"].contains(p) || budget > 0 {
+                    Divider()
+                    HStack {
+                        Button {
+                            store.choose(p, month: .now.month)
+                        } label: {
+                            HStack {
+                                BadgeIcon(
+                                    icon: [
+                                        "HOME": "house.fill", "WORK": "briefcase.fill", "CAR": "car.fill",
+                                        "OUTING": "fork.knife", "PERSONAL": "person.fill",
+                                    ][p] ?? "square.grid.2x2.fill", color: p == "WORK" ? .blue : .mintInk)
+                                Text(purposeName(p)).font(.subheadline.bold())
+                                Spacer()
+                                let codes = Set(mine.map(\.currency)).sorted()
+                                VStack(alignment: .trailing, spacing: 3) {
+                                    ForEach(codes.isEmpty ? ["EGP"] : codes, id: \.self) { c in
+                                        let list = mine.filter { $0.currency == c }
+                                        let spent = list.filter { $0.direction == .expense }.reduce(Decimal.zero) {
+                                            $0 + $1.amount
+                                        }
+                                        let top = list.filter(\.topUp).reduce(Decimal.zero) { $0 + $1.amount }
+                                        Money(-spent, c).bold()
+                                        if top > 0 {
+                                            HStack {
+                                                Text(top >= spent ? L("باقي", "Left") : L("زيادة", "Over"))
+                                                Money(abs(top - spent), c)
+                                            }.foregroundStyle(.secondary).font(.caption)
+                                        }
+                                    }
+                                }
+                            }.contentShape(Rectangle())
+                        }
+                        Menu {
+                            Button(L("إضافة للصندوق", "Top up")) { draft(p, .income) }
+                            Button(L("سجّل مصروف", "Record expense")) { draft(p, .expense) }
+                            Button(L("الميزانيات", "Budgets")) { store.path.append(.budget) }
+                        } label: {
+                            Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(.tint).padding(6)
+                        }
+                    }
+                    if budget > 0 {
+                        let spent = store.db.budgetSpent(p, month: .now)
+                        ProgressView(value: min(1, (spent / budget).double)).tint(spent >= budget ? .orange : .mintInk)
+                        HStack {
+                            Text(L("الميزانية", "Budget"))
+                            Spacer()
+                            Money(spent)
+                            Text("/")
+                            Money(budget)
+                        }.font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }.font(.subheadline).buttonStyle(.plain).card()
+    }
+    func draft(_ p: String, _ d: Direction) {
+        var e = store.db.draft(d)
+        e.purpose = p
+        if d == .income {
+            e.accountId = nil
+            e.category = p == "HOME" ? "مصروف البيت" : "أخرى"
+            e.currency = "EGP"
+        }
+        editor = e
     }
 }
