@@ -6,10 +6,9 @@
 
 **كل اللي في جيبك، لحظة بلحظة · Everything in your pocket, moment by moment**
 
-تطبيق أندرويد بالعربي والإنجليزي لإدارة فلوسك: بيقرا رسايل البنك والمحافظ وإشعارات التطبيقات ويسجل كل حاجة لوحده،
-ويقولك فلوسك راحت فين، والشركة مديونالك بكام، وسعر الدهب والدولار النهاردة.
+جيبك لإدارة فلوسك بالعربي والإنجليزي. على أندرويد تقدر تسجل من الرسائل والإشعارات، وعلى الآيفون تقدر تستورد النص من الاختصارات.
 
-An Arabic and English Android app that tracks money from bank SMS and app notifications, shows where it went, and keeps company expenses, household stock, and exchange rates in one place.
+Track accounts, spending, reimbursements and household supplies in Arabic or English. Android can capture messages and notifications. The iOS build accepts text through Shortcuts.
 
 [![النسخة](https://img.shields.io/github/v/release/WalidMahmoud101/geebak?label=%D8%A2%D8%AE%D8%B1%20%D9%86%D8%B3%D8%AE%D8%A9&color=0F9D75)](https://github.com/WalidMahmoud101/geebak/releases/latest)
 ![Android](https://img.shields.io/badge/Android-8%2B-3DDC84?logo=android&logoColor=white)
@@ -17,7 +16,7 @@ An Arabic and English Android app that tracks money from bank SMS and app notifi
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF?logo=kotlin&logoColor=white)
 ![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material3-4285F4?logo=jetpackcompose&logoColor=white)
 
-[**⬇️ نزّل آخر نسخة / Download**](https://github.com/WalidMahmoud101/geebak/releases/latest) · [**🌐 صفحة التطبيق / Website**](https://walidmahmoud101.github.io/geebak/about.html)
+[**⬇️ نزّل نسخة أندرويد / Download for Android**](https://github.com/WalidMahmoud101/geebak/releases/latest) · [**🌐 صفحة التطبيق / Website**](https://walidmahmoud101.github.io/geebak/about.html)
 
 </div>
 
@@ -47,7 +46,18 @@ An Arabic and English Android app that tracks money from bank SMS and app notifi
 
 ## العربية
 
-## المميزات
+### جيبك على الآيفون
+
+<div align="center">
+<img src="docs/screenshots/ios/arhome.png" width="230" alt="الرئيسية في جيبك على الآيفون">
+<img src="docs/screenshots/ios/arreports.png" width="230" alt="الداخل والخارج على الآيفون">
+</div>
+
+من **الإعدادات ← الوكلاء والاختصارات** اختار الحساب المناسب لكل مصدر أو سيب التنبيهات للمراجعة. في تطبيق الاختصارات، مرّر نص رسالة البنك أو إشعار التطبيق لإجراء **استيراد تنبيه إلى جيبك**. لو الأتمتة مش بتمرّر النص، افتح الجرس واضغط **+** للصقه يدويًا. طلب التحصيل بيفضل معلّق لحد تأكيد الدفع. تقدر تسترجع الطلبات من المحذوفات أو تحذفها نهائيًا.
+
+[مشروع الآيفون ودليل التجربة](ios/APP_STORE.md) · [الخصوصية على الآيفون](docs/privacy-ios.html)
+
+## مميزات أندرويد
 
 ### 📥 تسجيل تلقائي بالكامل
 - بيقرا **رسايل البنك** ويطلع: اتخصم كام، **الرصيد الباقي**، من أنهي كارت، وعند مين. عربي وإنجليزي وأرقام عربية.
@@ -171,7 +181,20 @@ An Arabic and English Android app that tracks money from bank SMS and app notifi
 
 ## English
 
-Geebak is an Android money manager for Arabic and English. It reads bank and wallet SMS and supported app notifications, records transactions automatically, and helps you track balances, company reimbursements, household supplies, exchange rates, and gold prices. You can switch the interface language in **Settings → Language**; the choice is saved, and the layout changes between right-to-left and left-to-right.
+### Geebak on iPhone
+
+<div align="center">
+<img src="docs/screenshots/ios/enhome.png" width="230" alt="Geebak on iPhone in Ocean Dark">
+<img src="docs/screenshots/ios/enactivity.png" width="230" alt="iPhone transactions with monthly totals">
+</div>
+
+In **Settings → Agents & Shortcuts**, choose an account for a specific source or keep review mode. Pass message or notification text to **Import alert into Geebak** in Shortcuts. If an automation cannot supply the alert body, tap **+** under the bell and paste the text. Collect requests stay pending until payment is confirmed. Trash supports restoration and permanent deletion.
+
+[iOS source and testing notes](ios/APP_STORE.md) · [iOS privacy](docs/privacy-ios.html)
+
+### Android
+
+Geebak for Android supports Arabic and English. It reads bank and wallet SMS and supported app notifications, records transactions automatically, and helps you track balances, company reimbursements, household supplies, exchange rates, and gold prices. You can switch the interface language in **Settings → Language**; the choice is saved, and the layout changes between right-to-left and left-to-right.
 
 ### English interface preview
 

@@ -1,72 +1,79 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import UserNotifications
 
-struct Account: Codable, Identifiable {
-    var id: Int
-    var name: String
-    var balance: Decimal
-    var currency: String
-}
-
-struct Entry: Codable, Identifiable {
-    var id: Int
-    var accountId: Int?
-    var amount: Decimal
-    var currency: String
-    var direction: Direction
-    var timestamp: Double
-    var merchant: String?
-    var note: String?
-    var reimbursable: Bool?
-    var reimbursedAt: Double?
-    var excluded: Bool?
-    var source: String?
-    var signed: Decimal { direction == .income ? amount : -amount }
-    var date: Date { Date(timeIntervalSince1970: timestamp / 1000) }
-}
-
-enum Direction: String, Codable, CaseIterable {
-    case income = "IN", expense = "OUT"
-}
-
-struct Ledger: Codable {
-    let magic: String
-    let format: Int
-    var accounts: [Account]
-    var transactions: [Entry]
-
-    static let empty = Ledger(magic: "geebak-ios-backup", format: 1, accounts: [], transactions: [])
-
-    static func decode(_ data: Data) throws -> Ledger {
-        let value = try JSONDecoder().decode(Ledger.self, from: data)
-        guard ["nabd-backup", "geebak-ios-backup"].contains(value.magic), value.format == 1,
-              Set(value.accounts.map(\.id)).count == value.accounts.count,
-              Set(value.transactions.map(\.id)).count == value.transactions.count,
-              value.transactions.allSatisfy({ $0.amount > 0 && $0.timestamp.isFinite }) else {
-            throw CocoaError(.fileReadCorruptFile)
+@MainActor
+final class Store: ObservableObject {
+    static let shared = Store()
+    @Published private(set) var db = Ledger()
+    @Published var error: String?
+    @Published var openInbox = false
+    @Published var filter = TxnFilter()
+    @Published var path: [Page] = []
+    @Published var tab = 0
+    private var locked = false
+    private var file: URL { URL.applicationSupportDirectory.appending(path: "Geebak.json") }
+    private init() {
+        if FileManager.default.fileExists(atPath: file.path) {
+            do { db = try Ledger.decode(Data(contentsOf: file)) } catch {
+                locked = true
+                self.error = L(
+                    "تعذر فتح السجل. بياناتك محفوظة من غير تغيير.",
+                    "Cannot open the ledger. Your original file is untouched.")
+            }
         }
-        return Ledger(magic: "geebak-ios-backup", format: value.format, accounts: value.accounts, transactions: value.transactions)
     }
-
-    mutating func save(_ entry: Entry) {
-        if let index = transactions.firstIndex(where: { $0.id == entry.id }) {
-            adjust(transactions[index], multiplier: -1)
-            transactions[index] = entry
-        } else {
-            transactions.append(entry)
+    func visit(_ destination: Int) {
+        path = []
+        tab = destination
+    }
+    @discardableResult
+    func update(_ change: (inout Ledger) -> Void) -> Bool {
+        guard !locked else {
+            error = L("استرجع نسخة سليمة أولاً.", "Restore a valid backup first.")
+            return false
         }
-        adjust(entry, multiplier: 1)
+        var value = db
+        change(&value)
+        let lastID = value.insights.nextID
+        value.monitor()
+        guard replace(value) else { return false }
+        for i in value.insights where i.id >= lastID {
+            Task { await Bell.notify(i.title, body: L("افتح جيبك للتفاصيل", "Open Geebak for details")) }
+        }
+        return true
     }
-
-    mutating func remove(_ entry: Entry) {
-        guard let index = transactions.firstIndex(where: { $0.id == entry.id }) else { return }
-        adjust(transactions.remove(at: index), multiplier: -1)
+    @discardableResult
+    func replace(_ value: Ledger) -> Bool {
+        do {
+            try FileManager.default.createDirectory(
+                at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(value).write(to: file, options: [.atomic, .completeFileProtectionUnlessOpen])
+            db = value
+            locked = false
+            return true
+        } catch {
+            self.error = L("تعذر حفظ التغييرات.", "Could not save changes.")
+            return false
+        }
     }
-
-    private mutating func adjust(_ entry: Entry, multiplier: Decimal) {
-        guard entry.source == "MANUAL", entry.excluded != true,
-              let index = accounts.firstIndex(where: { $0.id == entry.accountId && $0.currency == entry.currency }) else { return }
-        accounts[index].balance += entry.signed * multiplier
+    func drain() {
+        let items = ImportedAlert.load().reversed()
+        guard !locked else { return }
+        if items.isEmpty {
+            var trial = db
+            trial.monitor()
+            guard trial.insights.count != db.insights.count else { return }
+        }
+        if update({ value in
+            for item in items { value.ingest(text: item.text, date: item.date, id: item.id, trusted: true) }
+        }) {
+            for item in items { try? item.remove() }
+        }
+    }
+    func choose(_ purpose: String = "", account: Int? = nil, month: Date? = nil) {
+        filter = TxnFilter(month: month ?? .now.month, period: month == nil ? 1 : 0, account: account, purpose: purpose)
+        visit(1)
     }
 }
 
@@ -78,271 +85,116 @@ struct BackupFile: FileDocument {
         guard let data = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
         self.data = data
     }
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
 }
 
 @main
 struct GeebakApp: App {
-    var body: some Scene { WindowGroup { LedgerScreen() } }
-}
-
-struct LedgerScreen: View {
-    @State private var ledger = Ledger.empty
-    @State private var editor: Entry?
-    @State private var addingAccount = false
-    @State private var accountName = ""
-    @State private var openingBalance = ""
-    @State private var currency = "EGP"
-    @State private var importing = false
-    @State private var pendingImport: Ledger?
-    @State private var exporting = false
-    @State private var exportFile: BackupFile?
-    @State private var error = ""
-    @State private var showError = false
-    @State private var loaded = false
-    @State private var confirmReset = false
+    @StateObject private var store = Store.shared
     @AppStorage("theme") private var theme = "system"
-
-    private var file: URL { URL.applicationSupportDirectory.appending(path: "Geebak.json") }
-    private let currencies = ["EGP", "USD", "EUR", "GBP", "SAR", "AED"]
-
-    var body: some View {
-        TabView {
-            NavigationStack { accountsView }
-                .tabItem { Label("Accounts", systemImage: "wallet.bifold") }
-            NavigationStack { entriesView(company: false) }
-                .tabItem { Label("Transactions", systemImage: "list.bullet.rectangle") }
-            NavigationStack { entriesView(company: true) }
-                .tabItem { Label("Company", systemImage: "briefcase") }
-            NavigationStack { settingsView }
-                .tabItem { Label("Settings", systemImage: "gearshape") }
-        }
-        .tint(Color(red: 0.09, green: 0.48, blue: 0.37))
-        .preferredColorScheme(theme == "dark" ? .dark : theme == "light" ? .light : nil)
-        .task {
-            guard !loaded else { return }
-            loaded = true
-            guard FileManager.default.fileExists(atPath: file.path) else { return }
-            do { ledger = try Ledger.decode(Data(contentsOf: file)) }
-            catch { fail("The saved ledger could not be opened.") }
-        }
-        .sheet(item: $editor) { entry in
-            EntryEditor(entry: entry, accounts: ledger.accounts, onSave: { updated in
-                var next = ledger
-                next.save(updated)
-                return persist(next)
-            }, onDelete: ledger.transactions.contains { $0.id == entry.id } ? {
-                var next = ledger
-                next.remove(entry)
-                return persist(next)
-            } : nil)
-        }
-        .alert("New account", isPresented: $addingAccount) {
-            TextField("Account name", text: $accountName)
-            TextField("Opening balance", text: $openingBalance).keyboardType(.decimalPad)
-            TextField("Currency code", text: $currency).textInputAutocapitalization(.characters)
-            Button("Cancel", role: .cancel) {}
-            Button("Save") {
-                let code = currency.trimmingCharacters(in: .whitespaces).uppercased()
-                let name = accountName.trimmingCharacters(in: .whitespaces)
-                guard !name.isEmpty, currencies.contains(code), let amount = decimal(openingBalance) else {
-                    fail("Enter a name, a valid opening balance, and a supported currency code.")
-                    return
+    @AppStorage("language") private var language = "system"
+    @Environment(\.scenePhase) var phase
+    init() { UNUserNotificationCenter.current().delegate = NotificationDelegate.shared }
+    var body: some Scene {
+        WindowGroup {
+            let style = GeebakTheme.options.first { $0.id == theme } ?? GeebakTheme.options[0]
+            RootView()
+                .id(language)
+                .tint(style.tint)
+                .preferredColorScheme(style.scheme)
+                .environmentObject(store)
+                .environment(\.locale, Locale(identifier: arabic ? "ar_EG" : "en_GB"))
+                .environment(\.layoutDirection, arabic ? .rightToLeft : .leftToRight)
+                .onReceive(NotificationCenter.default.publisher(for: .inboxChanged).receive(on: RunLoop.main)) { _ in
+                    store.drain()
                 }
-                var next = ledger
-                next.accounts.append(Account(id: (next.accounts.map(\.id).max() ?? 0) + 1, name: name, balance: amount, currency: code))
-                _ = persist(next)
-            }
-        } message: { Text("EGP, USD, EUR, GBP, SAR or AED") }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
-            do {
-                let url = try result.get()
-                let access = url.startAccessingSecurityScopedResource()
-                defer { if access { url.stopAccessingSecurityScopedResource() } }
-                pendingImport = try Ledger.decode(Data(contentsOf: url))
-            } catch { fail("Choose a valid Geebak backup file.") }
-        }
-        .confirmationDialog("Replace accounts and transactions?", isPresented: Binding(
-            get: { pendingImport != nil }, set: { if !$0 { pendingImport = nil } }
-        ), titleVisibility: .visible) {
-            Button("Import backup", role: .destructive) {
-                if let pendingImport { _ = persist(pendingImport) }
-                pendingImport = nil
-            }
-        }
-        .fileExporter(isPresented: $exporting, document: exportFile, contentType: .json, defaultFilename: "Geebak-backup") {
-            if case .failure = $0 { fail("The backup could not be exported.") }
-        }
-        .confirmationDialog("Erase all local data?", isPresented: $confirmReset, titleVisibility: .visible) {
-            Button("Erase data", role: .destructive) { _ = persist(.empty) }
-        }
-        .alert("Geebak", isPresented: $showError) { Button("OK") {} } message: { Text(error) }
-    }
-
-    private var accountsView: some View {
-        List {
-            Section("Balances by currency") {
-                let totals = Dictionary(grouping: ledger.accounts, by: \.currency)
-                ForEach(totals.keys.sorted(), id: \.self) { code in
-                    Text((totals[code] ?? []).reduce(Decimal.zero) { $0 + $1.balance }, format: .currency(code: code)).font(.title3.bold())
+                .task {
+                    store.drain()
+                    await store.refreshIfNeeded()
                 }
-                if ledger.accounts.isEmpty { Text("Add an account to start tracking its balance.") }
-            }
-            Section("Accounts") {
-                ForEach(ledger.accounts) { account in
-                    LabeledContent(account.name) { Text(account.balance, format: .currency(code: account.currency)) }
-                }
-            }
-        }
-        .navigationTitle("Geebak")
-        .toolbar { Button("New account", systemImage: "plus") { accountName = ""; openingBalance = "0"; currency = "EGP"; addingAccount = true } }
-    }
-
-    private func entriesView(company: Bool) -> some View {
-        let entries = ledger.transactions.filter { !company || $0.reimbursable == true }.sorted { $0.timestamp > $1.timestamp }
-        return List {
-            if company {
-                Section("Awaiting reimbursement") {
-                    let pending = Dictionary(grouping: entries.filter { $0.reimbursedAt == nil }, by: \.currency)
-                    ForEach(pending.keys.sorted(), id: \.self) { code in
-                        Text((pending[code] ?? []).reduce(Decimal.zero) { $0 + $1.amount }, format: .currency(code: code))
-                    }
-                    if pending.isEmpty { Text("No outstanding expenses") }
-                }
-            }
-            if entries.isEmpty { Text("No transactions yet").foregroundStyle(.secondary) }
-            ForEach(entries) { entry in
-                Button { editor = entry } label: {
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text(entry.merchant ?? (entry.direction == .income ? String(localized: "Income") : String(localized: "Expense")))
-                                .foregroundStyle(.primary)
-                            Text(entry.date, style: .date).font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Text(entry.signed, format: .currency(code: entry.currency)).monospacedDigit()
-                            .foregroundStyle(entry.direction == .income ? Color.teal : Color.primary)
+                .onChange(of: phase) { _, value in if value == .active { store.drain() } }
+                .onChange(of: store.openInbox, initial: true) { _, open in
+                    if open {
+                        store.path = [.inbox]
+                        store.openInbox = false
                     }
                 }
-            }
-        }
-        .navigationTitle(company ? "Company expenses" : "Transactions")
-        .toolbar {
-            Button("Add transaction", systemImage: "plus") {
-                let account = ledger.accounts.first
-                editor = Entry(id: (ledger.transactions.map(\.id).max() ?? 0) + 1, accountId: account?.id,
-                               amount: 0, currency: account?.currency ?? "EGP", direction: .expense,
-                               timestamp: Date.now.timeIntervalSince1970 * 1000, reimbursable: company, source: "MANUAL")
-            }
+                .alert(
+                    L("جيبك", "Geebak"),
+                    isPresented: Binding(get: { store.error != nil }, set: { _ in store.error = nil })
+                ) {
+                    Button("OK") {}
+                } message: {
+                    Text(store.error ?? "")
+                }
         }
     }
-
-    private var settingsView: some View {
-        List {
-            Section("Appearance") {
-                Picker("Theme", selection: $theme) {
-                    Text("System").tag("system")
-                    Text("Light").tag("light")
-                    Text("Dark").tag("dark")
-                }
-            }
-            Section("Backups") {
-                Button("Import accounts and transactions") { importing = true }
-                Button("Export backup") {
-                    do { exportFile = BackupFile(data: try JSONEncoder().encode(ledger)); exporting = true }
-                    catch { fail("The backup could not be created.") }
-                }
-                Button("Erase data", role: .destructive) { confirmReset = true }
-            }
-            Section("About Geebak") {
-                Text("Track accounts, transactions and company expenses. On iPhone, add entries yourself or import a Geebak backup.")
-                NavigationLink("Privacy policy") {
-                    ScrollView {
-                        Text("Geebak stores your ledger on your device and does not send it to its developer. Exporting a backup shares the file only with the destination you choose. You can erase the ledger in Settings.")
-                            .padding()
-                    }.navigationTitle("Privacy policy")
-                }
-                Link("Online privacy policy", destination: URL(string: "https://walidmahmoud101.github.io/geebak/privacy-ios.html")!)
-            }
-        }
-        .navigationTitle("Settings")
-    }
-
-    private func persist(_ updated: Ledger) -> Bool {
-        do {
-            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(updated).write(to: file, options: [.atomic, .completeFileProtectionUnlessOpen])
-            ledger = updated
-            return true
-        } catch { fail("Your changes could not be saved."); return false }
-    }
-
-    private func fail(_ message: String) { error = message; showError = true }
 }
 
-private func decimal(_ value: String) -> Decimal? {
-    let normalized = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        .replacingOccurrences(of: "٫", with: ".")
-        .map { character in character.wholeNumberValue.map(String.init) ?? String(character) }.joined()
-    let separator = Locale.current.decimalSeparator ?? "."
-    let standard = normalized.contains(".") ? normalized : normalized.replacingOccurrences(of: separator, with: ".")
-    guard standard.range(of: #"^-?[0-9]+(\.[0-9]+)?$"#, options: .regularExpression) != nil else { return nil }
-    return Decimal(string: standard, locale: Locale(identifier: "en_US_POSIX"))
+enum Page: Hashable {
+    case settings, agents, company, stock, inbox, rates, about, rules, salary, budget, invoices, net
 }
-
-struct EntryEditor: View {
-    @Environment(\.dismiss) private var dismiss
-    @State var entry: Entry
-    let accounts: [Account]
-    let onSave: (Entry) -> Bool
-    let onDelete: (() -> Bool)?
-    @State private var amountText = ""
-    @State private var confirmDelete = false
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                TextField("Amount", text: $amountText).keyboardType(.decimalPad)
-                Picker("Direction", selection: $entry.direction) {
-                    Text("Expense").tag(Direction.expense)
-                    Text("Income").tag(Direction.income)
-                }
-                Picker("Account", selection: $entry.accountId) {
-                    Text("No account").tag(nil as Int?)
-                    ForEach(accounts) { account in Text(account.name).tag(Optional(account.id)) }
-                }
-                .onChange(of: entry.accountId) { _, id in
-                    if let account = accounts.first(where: { $0.id == id }) { entry.currency = account.currency }
-                }
-                TextField("Description", text: Binding(get: { entry.merchant ?? "" }, set: { entry.merchant = $0 }))
-                TextField("Note", text: Binding(get: { entry.note ?? "" }, set: { entry.note = $0 }))
-                if entry.direction == .expense {
-                    Toggle("Company expense", isOn: Binding(get: { entry.reimbursable == true }, set: { entry.reimbursable = $0 }))
-                    if entry.reimbursable == true {
-                        Toggle("Reimbursed", isOn: Binding(get: { entry.reimbursedAt != nil }, set: {
-                            entry.reimbursedAt = $0 ? Date.now.timeIntervalSince1970 * 1000 : nil
-                        }))
-                    }
-                }
-                if onDelete != nil { Button("Delete transaction", role: .destructive) { confirmDelete = true } }
-            }
-            .navigationTitle("Transaction")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        guard let amount = decimal(amountText), amount > 0 else { return }
-                        entry.amount = amount
-                        if entry.direction == .income { entry.reimbursable = false; entry.reimbursedAt = nil }
-                        if onSave(entry) { dismiss() }
-                    }.disabled((decimal(amountText) ?? 0) <= 0)
-                }
-            }
-            .confirmationDialog("Delete transaction?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Delete transaction", role: .destructive) { if onDelete?() == true { dismiss() } }
-            }
-        }.onAppear {
-            amountText = entry.amount > 0 ? NSDecimalNumber(decimal: entry.amount).stringValue : ""
+struct RootView: View {
+    @EnvironmentObject var store: Store
+    @State private var voice = false
+    @ViewBuilder func route(_ page: Page) -> some View {
+        switch page {
+        case .settings: PreferencesView()
+        case .agents: AgentsView()
+        case .company: CompanyView()
+        case .stock: Inventory()
+        case .inbox: Inbox()
+        case .rates: RatesView()
+        case .about: AboutView()
+        case .salary: SalaryView()
+        case .budget: Budgets()
+        case .rules: RulesView()
+        case .invoices: Invoices()
+        case .net: NetView()
         }
+    }
+    var body: some View {
+        NavigationStack(path: $store.path) {
+            Group {
+                switch store.tab {
+                case 1: Transactions()
+                case 2: Reports()
+                case 3: Accounts()
+                default: Home()
+                }
+            }
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: Page.self) { page in route(page).navigationBarTitleDisplayMode(.inline) }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            HStack(spacing: 0) {
+                tab(0, L("الرئيسية", "Home"), "house.fill")
+                tab(1, L("العمليات", "Activity"), "receipt.fill")
+                Button {
+                    voice = true
+                } label: {
+                    Image(systemName: "mic.fill").font(.title2).foregroundStyle(.white)
+                        .frame(width: 55, height: 55).background(Color.mintInk.gradient, in: Circle())
+                        .shadow(color: Color.accentColor.opacity(0.23), radius: 7, y: 3)
+                }.accessibilityLabel(L("سجّل بالصوت", "Voice entry"))
+                tab(2, L("التقارير", "Reports"), "chart.pie.fill")
+                tab(3, L("الحسابات", "Accounts"), "wallet.bifold.fill")
+            }.padding(.horizontal, 8).padding(.vertical, 6)
+                .background(.regularMaterial).overlay(alignment: .top) { Divider() }
+        }
+        .sheet(isPresented: $voice) { VoiceView(company: store.path.last == .company) }
+    }
+    func tab(_ index: Int, _ name: String, _ symbol: String) -> some View {
+        Button {
+            store.visit(index)
+        } label: {
+            VStack(spacing: 4) {
+                Image(systemName: symbol).font(.system(size: 19, weight: .semibold))
+                Text(name).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+            }.frame(maxWidth: .infinity, minHeight: 50).contentShape(Rectangle())
+        }.foregroundStyle(store.tab == index ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+            .accessibilityAddTraits(store.tab == index ? .isSelected : [])
     }
 }

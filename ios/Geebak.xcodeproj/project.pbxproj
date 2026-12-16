@@ -7,23 +7,69 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		00982CE3CFBC22FCC8B57A89 /* geebak_spark.wav in Resources */ = {isa = PBXBuildFile; fileRef = 9D1EC063550FB74FC3CCC592 /* geebak_spark.wav */; };
+		03A0A145F0E478B063F2662F /* geebak_bell_25.wav in Resources */ = {isa = PBXBuildFile; fileRef = D26F4F82D67C1E3412E1D829 /* geebak_bell_25.wav */; };
 		0CF9BD7FD158958F1BDEAB80 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 882FB6F58C347CEC96949587 /* Localizable.strings */; };
+		0F9EF6F980CBAC3A94BF1B76 /* geebak_bell.wav in Resources */ = {isa = PBXBuildFile; fileRef = C06BD7F4D5669AFC16A01490 /* geebak_bell.wav */; };
 		18799B44E6B3467579B4464C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D044942C9C9D0EAEC9F94E7F /* Assets.xcassets */; };
 		1F0021D128FC69CF191300B6 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2C0A7724DD6FFDD1E57BBF69 /* Foundation.framework */; };
+		2451040C33A8AB6451883B22 /* Import.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE01ACA3DDED32DE47BF0E86 /* Import.swift */; };
+		30EF01C7F05CA271F49EEA24 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 656C22ECAC9B20E0FA06FB37 /* Theme.swift */; };
 		3979D9077763F63429C24EC6 /* Geebak.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC6D154982AA4D9EE59B3C3A /* Geebak.swift */; };
+		3DC7E57985B85512B0B8A780 /* AndroidData.json in Resources */ = {isa = PBXBuildFile; fileRef = 10699C8DF26B6102CE95CFDB /* AndroidData.json */; };
+		3E238BA455C5DDB374C5DC57 /* Editors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FECE02EC2C67E0EE400BA3E /* Editors.swift */; };
+		3EBF0386044AF5C1360B875B /* Inbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8957B29DDF8A393C22CD8FD5 /* Inbox.swift */; };
+		5FB9C812C63E5BB16EFF9110 /* Stock.swift in Sources */ = {isa = PBXBuildFile; fileRef = D04EB18BEADAC6FC365505DA /* Stock.swift */; };
+		671CD10E16E30E78255351DB /* geebak_spark_60.wav in Resources */ = {isa = PBXBuildFile; fileRef = 41639CC86194FC05470477E3 /* geebak_spark_60.wav */; };
+		69888B03189885EA9FBB395A /* Voice.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3A13BD116CEF54894F6FAEE /* Voice.swift */; };
+		804DE01ACE48FD4482A7859D /* geebak_drop_60.wav in Resources */ = {isa = PBXBuildFile; fileRef = 080D4BFC4E7772F8D831A8B8 /* geebak_drop_60.wav */; };
 		99C8F52D08EE41A227109642 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F6F1FF38E06FF0F1CECDFB8C /* PrivacyInfo.xcprivacy */; };
+		ADEA4A034EEA745DC861AC29 /* geebak_spark_25.wav in Resources */ = {isa = PBXBuildFile; fileRef = 1B12FAA25B537457C6C88240 /* geebak_spark_25.wav */; };
+		BD06DC77787513FE6C98055F /* Company.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC379FB35C610DFBF3E4131F /* Company.swift */; };
+		C277505594F4E56FEB480016 /* Ledger.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC10BA8F1C65CA6D976DC34A /* Ledger.swift */; };
+		C3C4749186CD3C35299A7D74 /* Capture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B9E23DDB524326E7BC796EF /* Capture.swift */; };
+		C6DFC7CAB2B33F1F88FAA7F9 /* geebak_drop_25.wav in Resources */ = {isa = PBXBuildFile; fileRef = A40187927E16C7CA28CB555C /* geebak_drop_25.wav */; };
+		C785AA7ADB929B68B501A2B7 /* geebak_bell_60.wav in Resources */ = {isa = PBXBuildFile; fileRef = F216AFB67CD5F8B95825DD78 /* geebak_bell_60.wav */; };
+		CB49F4910914E5B5776F85C3 /* Exports.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E4AB06D1EA642DD05C4A7EA /* Exports.swift */; };
+		ECD3FC7AA1AC89FCC9F1CD0B /* Home.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59712ADEDBCE8F96E953E84A /* Home.swift */; };
+		EE6D4CD9A1FAA7FF5DFC5E16 /* Reports.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B764C2AF460C4EA948FF979 /* Reports.swift */; };
+		F7E3F1F9FDF1543F9FB41EBF /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BB0FFEFB848F580D8DE6AAA /* Settings.swift */; };
 		F83790DBBC7399F8FF2637A6 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = A9FCB2EADA0500CF072DCABF /* InfoPlist.strings */; };
+		F853042CB5B61451CC8AC2B3 /* geebak_drop.wav in Resources */ = {isa = PBXBuildFile; fileRef = 7468DAFEE3CCE5F9897E8333 /* geebak_drop.wav */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		080D4BFC4E7772F8D831A8B8 /* geebak_drop_60.wav */ = {isa = PBXFileReference; includeInIndex = 1; name = geebak_drop_60.wav; path = ../../app/src/main/res/raw/geebak_drop_60.wav; sourceTree = "<group>"; };
+		10699C8DF26B6102CE95CFDB /* AndroidData.json */ = {isa = PBXFileReference; includeInIndex = 1; path = AndroidData.json; sourceTree = "<group>"; };
+		1B12FAA25B537457C6C88240 /* geebak_spark_25.wav */ = {isa = PBXFileReference; includeInIndex = 1; name = geebak_spark_25.wav; path = ../../app/src/main/res/raw/geebak_spark_25.wav; sourceTree = "<group>"; };
 		226CA9A9FA6BDB295A905A6E /* ar */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = ar; path = ar.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		2C0A7724DD6FFDD1E57BBF69 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		3B9E23DDB524326E7BC796EF /* Capture.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Capture.swift; sourceTree = "<group>"; };
+		3E4AB06D1EA642DD05C4A7EA /* Exports.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Exports.swift; sourceTree = "<group>"; };
+		41639CC86194FC05470477E3 /* geebak_spark_60.wav */ = {isa = PBXFileReference; includeInIndex = 1; name = geebak_spark_60.wav; path = ../../app/src/main/res/raw/geebak_spark_60.wav; sourceTree = "<group>"; };
+		59712ADEDBCE8F96E953E84A /* Home.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Home.swift; sourceTree = "<group>"; };
+		656C22ECAC9B20E0FA06FB37 /* Theme.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		71CEF551EEC834F247E99DAE /* ar */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = ar; path = ar.lproj/Localizable.strings; sourceTree = "<group>"; };
+		7468DAFEE3CCE5F9897E8333 /* geebak_drop.wav */ = {isa = PBXFileReference; includeInIndex = 1; name = geebak_drop.wav; path = ../../app/src/main/res/raw/geebak_drop.wav; sourceTree = "<group>"; };
+		8957B29DDF8A393C22CD8FD5 /* Inbox.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Inbox.swift; sourceTree = "<group>"; };
+		8BB0FFEFB848F580D8DE6AAA /* Settings.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
+		9B764C2AF460C4EA948FF979 /* Reports.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Reports.swift; sourceTree = "<group>"; };
+		9D1EC063550FB74FC3CCC592 /* geebak_spark.wav */ = {isa = PBXFileReference; includeInIndex = 1; name = geebak_spark.wav; path = ../../app/src/main/res/raw/geebak_spark.wav; sourceTree = "<group>"; };
+		9FECE02EC2C67E0EE400BA3E /* Editors.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Editors.swift; sourceTree = "<group>"; };
+		A40187927E16C7CA28CB555C /* geebak_drop_25.wav */ = {isa = PBXFileReference; includeInIndex = 1; name = geebak_drop_25.wav; path = ../../app/src/main/res/raw/geebak_drop_25.wav; sourceTree = "<group>"; };
+		AC10BA8F1C65CA6D976DC34A /* Ledger.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Ledger.swift; sourceTree = "<group>"; };
+		C06BD7F4D5669AFC16A01490 /* geebak_bell.wav */ = {isa = PBXFileReference; includeInIndex = 1; name = geebak_bell.wav; path = ../../app/src/main/res/raw/geebak_bell.wav; sourceTree = "<group>"; };
 		C38661E1EBBED11F604AB9ED /* Geebak.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Geebak.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C594978ADF85ECFC113D7ABD /* en */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
+		CE01ACA3DDED32DE47BF0E86 /* Import.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Import.swift; sourceTree = "<group>"; };
 		D044942C9C9D0EAEC9F94E7F /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		D04EB18BEADAC6FC365505DA /* Stock.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Stock.swift; sourceTree = "<group>"; };
+		D26F4F82D67C1E3412E1D829 /* geebak_bell_25.wav */ = {isa = PBXFileReference; includeInIndex = 1; name = geebak_bell_25.wav; path = ../../app/src/main/res/raw/geebak_bell_25.wav; sourceTree = "<group>"; };
+		F216AFB67CD5F8B95825DD78 /* geebak_bell_60.wav */ = {isa = PBXFileReference; includeInIndex = 1; name = geebak_bell_60.wav; path = ../../app/src/main/res/raw/geebak_bell_60.wav; sourceTree = "<group>"; };
+		F3A13BD116CEF54894F6FAEE /* Voice.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Voice.swift; sourceTree = "<group>"; };
 		F6DF3AEB868FCED7EC73F194 /* en */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		F6F1FF38E06FF0F1CECDFB8C /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		FC379FB35C610DFBF3E4131F /* Company.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Company.swift; sourceTree = "<group>"; };
 		FC6D154982AA4D9EE59B3C3A /* Geebak.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Geebak.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -80,6 +126,29 @@
 				F6F1FF38E06FF0F1CECDFB8C /* PrivacyInfo.xcprivacy */,
 				882FB6F58C347CEC96949587 /* Localizable.strings */,
 				A9FCB2EADA0500CF072DCABF /* InfoPlist.strings */,
+				3B9E23DDB524326E7BC796EF /* Capture.swift */,
+				FC379FB35C610DFBF3E4131F /* Company.swift */,
+				9FECE02EC2C67E0EE400BA3E /* Editors.swift */,
+				3E4AB06D1EA642DD05C4A7EA /* Exports.swift */,
+				59712ADEDBCE8F96E953E84A /* Home.swift */,
+				CE01ACA3DDED32DE47BF0E86 /* Import.swift */,
+				8957B29DDF8A393C22CD8FD5 /* Inbox.swift */,
+				AC10BA8F1C65CA6D976DC34A /* Ledger.swift */,
+				9B764C2AF460C4EA948FF979 /* Reports.swift */,
+				8BB0FFEFB848F580D8DE6AAA /* Settings.swift */,
+				D04EB18BEADAC6FC365505DA /* Stock.swift */,
+				656C22ECAC9B20E0FA06FB37 /* Theme.swift */,
+				F3A13BD116CEF54894F6FAEE /* Voice.swift */,
+				10699C8DF26B6102CE95CFDB /* AndroidData.json */,
+				C06BD7F4D5669AFC16A01490 /* geebak_bell.wav */,
+				D26F4F82D67C1E3412E1D829 /* geebak_bell_25.wav */,
+				F216AFB67CD5F8B95825DD78 /* geebak_bell_60.wav */,
+				7468DAFEE3CCE5F9897E8333 /* geebak_drop.wav */,
+				A40187927E16C7CA28CB555C /* geebak_drop_25.wav */,
+				080D4BFC4E7772F8D831A8B8 /* geebak_drop_60.wav */,
+				9D1EC063550FB74FC3CCC592 /* geebak_spark.wav */,
+				1B12FAA25B537457C6C88240 /* geebak_spark_25.wav */,
+				41639CC86194FC05470477E3 /* geebak_spark_60.wav */,
 			);
 			name = Geebak;
 			path = Geebak;
@@ -144,6 +213,16 @@
 				99C8F52D08EE41A227109642 /* PrivacyInfo.xcprivacy in Resources */,
 				0CF9BD7FD158958F1BDEAB80 /* Localizable.strings in Resources */,
 				F83790DBBC7399F8FF2637A6 /* InfoPlist.strings in Resources */,
+				3DC7E57985B85512B0B8A780 /* AndroidData.json in Resources */,
+				0F9EF6F980CBAC3A94BF1B76 /* geebak_bell.wav in Resources */,
+				03A0A145F0E478B063F2662F /* geebak_bell_25.wav in Resources */,
+				C785AA7ADB929B68B501A2B7 /* geebak_bell_60.wav in Resources */,
+				F853042CB5B61451CC8AC2B3 /* geebak_drop.wav in Resources */,
+				C6DFC7CAB2B33F1F88FAA7F9 /* geebak_drop_25.wav in Resources */,
+				804DE01ACE48FD4482A7859D /* geebak_drop_60.wav in Resources */,
+				00982CE3CFBC22FCC8B57A89 /* geebak_spark.wav in Resources */,
+				ADEA4A034EEA745DC861AC29 /* geebak_spark_25.wav in Resources */,
+				671CD10E16E30E78255351DB /* geebak_spark_60.wav in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -155,6 +234,19 @@
 			buildActionMask = 2147483647;
 			files = (
 				3979D9077763F63429C24EC6 /* Geebak.swift in Sources */,
+				C3C4749186CD3C35299A7D74 /* Capture.swift in Sources */,
+				BD06DC77787513FE6C98055F /* Company.swift in Sources */,
+				3E238BA455C5DDB374C5DC57 /* Editors.swift in Sources */,
+				CB49F4910914E5B5776F85C3 /* Exports.swift in Sources */,
+				ECD3FC7AA1AC89FCC9F1CD0B /* Home.swift in Sources */,
+				2451040C33A8AB6451883B22 /* Import.swift in Sources */,
+				3EBF0386044AF5C1360B875B /* Inbox.swift in Sources */,
+				C277505594F4E56FEB480016 /* Ledger.swift in Sources */,
+				EE6D4CD9A1FAA7FF5DFC5E16 /* Reports.swift in Sources */,
+				F7E3F1F9FDF1543F9FB41EBF /* Settings.swift in Sources */,
+				5FB9C812C63E5BB16EFF9110 /* Stock.swift in Sources */,
+				30EF01C7F05CA271F49EEA24 /* Theme.swift in Sources */,
+				69888B03189885EA9FBB395A /* Voice.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -185,17 +277,22 @@
 		0758E732F847127DB6FA5000 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "Ocean Slate Plum Copper Olive Midnight";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 5;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Geebak;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Scan a receipt to review its items and prices before adding them to your inventory.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Record a transaction by voice when you tap the microphone.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Turn your spoken expenses into transactions. Speech may be processed by Apple.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 1.0;
@@ -325,17 +422,22 @@
 		C3C75208C787C0FBEA03B828 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "Ocean Slate Plum Copper Olive Midnight";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 5;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Geebak;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Scan a receipt to review its items and prices before adding them to your inventory.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Record a transaction by voice when you tap the microphone.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Turn your spoken expenses into transactions. Speech may be processed by Apple.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 1.0;

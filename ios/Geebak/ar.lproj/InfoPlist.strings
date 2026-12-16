@@ -1,1 +1,4 @@
 "CFBundleDisplayName" = "جيبك";
+"NSCameraUsageDescription" = "صوّر الفاتورة لمراجعة الأصناف والأسعار قبل إضافتها للمخزون.";
+"NSMicrophoneUsageDescription" = "سجّل العملية بصوتك لما تضغط على الميكروفون.";
+"NSSpeechRecognitionUsageDescription" = "تحويل كلامك لعمليات مالية. ممكن Apple تعالج التسجيل.";

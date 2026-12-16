@@ -1,0 +1,308 @@
+import SwiftUI
+
+struct CompanyView: View {
+    @EnvironmentObject var store: Store
+    @State var selected = Set<Int>()
+    @State var code = "EGP"
+    @State var editor: Entry?
+    @State var sheet: Action?
+    enum Action: String, Identifiable {
+        case refund, invoice, advance, returned
+        var id: String { rawValue }
+    }
+    var db: Ledger { store.db }
+    var items: [Entry] {
+        db.transactions.filter { $0.company && $0.currency == code }.sorted { $0.timestamp > $1.timestamp }
+    }
+    var pending: [Entry] { items.filter { $0.reimbursedAt == nil } }
+    var chosen: [Entry] { selected.isEmpty ? pending : items.filter { selected.contains($0.id) } }
+    var body: some View {
+        CanvasPage {
+            HStack {
+                Picker(L("العملة", "Currency"), selection: $code) {
+                    ForEach(Array(Set(currencies + db.transactions.map(\.currency))).sorted(), id: \.self) { Text($0) }
+                }
+                .onChange(of: code) { _, _ in selected = [] }
+                Spacer()
+                Button {
+                    editor = db.draft(company: true)
+                    editor?.currency = code
+                    if db.account(editor?.accountId)?.currency != code { editor?.accountId = nil }
+                } label: {
+                    Label(L("مصروف جديد", "New expense"), systemImage: "plus")
+                }.buttonStyle(.borderedProminent)
+            }
+            VStack(alignment: .leading, spacing: 13) {
+                Text(L("الشركة مديونالك بـ", "Company owes you")).font(.subheadline)
+                Money(pending.reduce(0) { $0 + $1.amount }, code).font(.largeTitle.bold())
+                HStack {
+                    Text(L("مستحق · \(pending.count)", "Outstanding · \(pending.count)"))
+                    Spacer()
+                    Text(L("استلمت", "Received"))
+                    Money(items.filter { $0.reimbursedAt != nil }.reduce(0) { $0 + $1.amount }, code)
+                }.font(.footnote)
+                if !selected.isEmpty {
+                    HStack {
+                        Text(L("المحدد", "Selected"))
+                        Money(chosen.reduce(0) { $0 + $1.amount }, code)
+                    }.bold()
+                }
+                Button {
+                    sheet = .refund
+                } label: {
+                    Label(L("استلمت الفلوس", "Settle expenses"), systemImage: "checkmark.circle").frame(
+                        maxWidth: .infinity)
+                }
+                .actionStyle().disabled(chosen.isEmpty || chosen.contains { $0.reimbursedAt != nil })
+                Button {
+                    sheet = .invoice
+                } label: {
+                    Label(L("فاتورة وطباعة وExcel", "Invoice, print & Excel"), systemImage: "printer.fill")
+                        .font(.subheadline.bold()).foregroundStyle(Color.black).frame(
+                            maxWidth: .infinity, minHeight: 46
+                        ).background(.white, in: RoundedRectangle(cornerRadius: 15))
+                }.disabled(chosen.isEmpty)
+            }.hero()
+            NavigationLink(value: Page.invoices) {
+                ToolRow(
+                    title: L("الفواتير المحفوظة", "Saved invoices"), subtitle: "\(db.invoices.count)",
+                    icon: "doc.text.fill", color: .blue
+                ).card()
+            }.buttonStyle(.plain)
+            DisclosureGroup {
+                HStack {
+                    Button(T(advance)) { sheet = .advance }
+                    Spacer()
+                    Button(T(returned)) { sheet = .returned }.disabled(db.custody(code) <= 0)
+                }.padding(.top)
+            } label: {
+                HStack {
+                    Text(L("عهدة الشركة", "Company funds"))
+                    Spacer()
+                    Money(db.custody(code), code)
+                }
+            }.card()
+            if items.isEmpty {
+                EmptyRow(
+                    icon: "briefcase", label: L("سجّل اللي دفعته من جيبك للشغل.", "Record expenses you paid for work.")
+                ).card()
+            }
+            ForEach([false, true], id: \.self) { paid in
+                let list = items.filter { ($0.reimbursedAt != nil) == paid }
+                if !list.isEmpty {
+                    SectionTitle(title: paid ? L("استلمتها", "Reimbursed") : L("لسه مستحقة", "Outstanding")) {
+                        Button(L("تحديد الكل", "Select all")) { selected = Set(list.map(\.id)) }
+                    }
+                    ForEach(list) { e in
+                        HStack {
+                            Button {
+                                if !selected.insert(e.id).inserted { selected.remove(e.id) }
+                            } label: {
+                                Image(systemName: selected.contains(e.id) ? "checkmark.square.fill" : "square").font(
+                                    .title3
+                                ).frame(width: 35, height: 44)
+                            }
+                            Button {
+                                editor = e
+                            } label: {
+                                EntryRow(entry: e, account: db.account(e.accountId))
+                            }.buttonStyle(.plain)
+                        }.card(12)
+                    }
+                }
+            }
+        }.navigationTitle(L("مصاريف الشركة", "Company expenses"))
+            .toolbar { if !selected.isEmpty { Button(L("إلغاء", "Clear")) { selected = [] } } }
+            .sheet(item: $editor) {
+                EntryEditor(entry: $0, fresh: !db.transactions.contains(where: { e in e.id == editor?.id }))
+            }
+            .sheet(item: $sheet, onDismiss: { selected = [] }) { action in
+                CompanyAction(mode: action, items: chosen, code: code)
+            }
+    }
+}
+struct CompanyAction: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) var dismiss
+    let mode: CompanyView.Action
+    let items: [Entry]
+    let code: String
+    @State var account: Int?
+    @State var method = 0
+    @State var amount = ""
+    @State var company = ""
+    @State var employee = ""
+    @State var created: Invoice?
+    var sum: Decimal { items.reduce(0) { $0 + $1.amount } }
+    var ids: Set<Int> { store.db.settleIDs(items, limit: decimal(amount) ?? 0) }
+    var selected: Decimal {
+        let set = ids
+        return items.filter { set.contains($0.id) }.reduce(0) { $0 + $1.amount }
+    }
+    var valid: Bool {
+        guard let total = decimal(amount), total > 0 else { return false }
+        if mode == .invoice { return !items.isEmpty }
+        if mode == .refund {
+            if total != selected { return false }
+            if method == 2 { return total <= store.db.custody(code) }
+            if method == 0 { return true }
+        }
+        return account != nil && (mode != .returned || total <= store.db.custody(code))
+    }
+    var body: some View {
+        NavigationStack {
+            if let created {
+                InvoiceDetail(invoice: created).toolbar { Button(L("تم", "Done")) { dismiss() } }
+            } else {
+                Form {
+                    if mode == .invoice {
+                        TextField(L("الشركة", "Company"), text: $company)
+                        TextField(L("الموظف", "Employee"), text: $employee)
+                        Money(sum, code).font(.title2.bold())
+                    } else {
+                        AmountField(label: L("المبلغ", "Amount") + " · " + code, value: $amount)
+                        if mode == .refund {
+                            Picker(L("طريقة التسوية", "Settlement"), selection: $method) {
+                                Text(L("المبلغ مسجّل بالفعل", "Already recorded")).tag(0)
+                                Text(L("إضافة الرصيد", "Credit account")).tag(1)
+                                Text(T(used)).tag(2)
+                            }
+                            Text(L("المطابق للمصاريف", "Matched expenses") + " · " + number(selected, code))
+                            if selected != decimal(amount) {
+                                Text(
+                                    L(
+                                        "اكتب مبلغ يساوي مجموع البنود بالكامل.",
+                                        "Enter the exact total of the matched items.")
+                                ).foregroundStyle(.orange)
+                            }
+                        }
+                        if mode != .refund || method == 1 {
+                            accountPicker(
+                                L("الحساب", "Account"), $account, store.db.accounts.filter { $0.currency == code })
+                        }
+                    }
+                    let picked = ids
+                    ForEach(items.filter { mode == .invoice || picked.contains($0.id) }) { e in EntryRow(entry: e) }
+                }.navigationTitle(
+                    mode == .invoice ? L("إصدار فاتورة", "Create invoice") : L("عهدة وتسوية", "Company settlement")
+                )
+                .navigationBarTitleDisplayMode(.inline).toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button(L("إلغاء", "Cancel")) { dismiss() } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(L("تأكيد", "Confirm")) { confirm() }.disabled(!valid)
+                    }
+                }
+            }
+        }.onAppear {
+            amount = sum.raw
+            company = store.db.prefs.company
+            employee = store.db.prefs.employee
+        }
+    }
+    func confirm() {
+        if mode == .invoice {
+            var db = store.db
+            do {
+                let invoice = try db.createInvoice(items, company: company, employee: employee)
+                if store.replace(db) { created = invoice }
+            } catch { store.error = error.localizedDescription }
+            return
+        }
+        let picked = ids
+        if store.update({ v in
+            if mode == .refund {
+                for i in v.transactions.indices where picked.contains(v.transactions[i].id) {
+                    v.transactions[i].reimbursedAt = Date.now.ms
+                }
+                if method == 0 { return }
+            }
+            var e = v.draft(mode == .returned || method == 2 ? .expense : .income)
+            e.accountId = method == 2 ? nil : account
+            e.currency = code
+            e.amount = decimal(amount) ?? 0
+            e.category = mode == .advance ? advance : mode == .returned ? returned : method == 2 ? used : refund
+            e.excluded = true
+            e.purpose = "WORK"
+            if mode == .refund { e.linkedIDs = Array(picked) }
+            v.save(e)
+        }) {
+            dismiss()
+        }
+    }
+}
+struct Invoices: View {
+    @EnvironmentObject var store: Store
+    @State var query = ""
+    var body: some View {
+        List(
+            store.db.invoices.reversed().filter {
+                query.isEmpty || ($0.number + $0.company + $0.employee).localizedStandardContains(query)
+            }
+        ) { i in
+            NavigationLink {
+                InvoiceDetail(invoice: i)
+            } label: {
+                VStack(alignment: .leading) {
+                    Text(i.number).bold()
+                    Text(i.company)
+                    Money(i.total, i.code)
+                }
+            }
+        }.searchable(text: $query).navigationTitle(L("الفواتير", "Invoices"))
+    }
+}
+struct InvoiceDetail: View {
+    let invoice: Invoice
+    @State private var file: SharedFile?
+    @State private var failed = false
+    var body: some View {
+        List {
+            Section(invoice.number) {
+                Text(invoice.company + " · " + invoice.employee)
+                Money(invoice.total, invoice.code).font(.title.bold())
+                HStack {
+                    Button("PDF") { export("pdf") }
+                    Spacer()
+                    Button("Excel") { export("xlsx") }
+                    Spacer()
+                    Button(L("طباعة", "Print")) { export("pdf", printNow: true) }
+                }.buttonStyle(.borderless)
+            }
+            let lines = invoice.lines
+            ForEach(lines.indices, id: \.self) { i in
+                let line = lines[i]
+                LabeledContent("\(line.qty) × \(line.title)") { Money(line.total, line.currency) }
+            }
+        }.navigationTitle(L("فاتورة", "Invoice")).sheet(item: $file) { ShareView(url: $0.url) }
+            .alert(L("تعذر التصدير", "Export failed"), isPresented: $failed) { Button("OK") {} }
+    }
+    func export(_ format: String, printNow: Bool = false) {
+        let sub = invoice.company + " · " + invoice.employee + " · " + number(invoice.total, invoice.code)
+        var rows = [
+            [
+                L("التاريخ", "Date"), L("الصنف", "Item"), L("الكمية", "Qty"), L("الوحدة", "Unit"),
+                L("الإجمالي", "Total"), L("العملة", "Currency"), L("ملاحظات", "Notes"),
+            ]
+        ]
+        for line in invoice.lines {
+            rows.append([
+                dateOf(line.ts).formatted(date: .numeric, time: .omitted), line.title, String(line.qty),
+                line.unit.rounded().raw, line.total.raw, line.currency, line.note ?? "",
+            ])
+        }
+        rows.append([
+            invoice.number, invoice.company, "", L("الإجمالي", "Total"), invoice.total.raw, invoice.code,
+            invoice.employee,
+        ])
+        do {
+            let result = try SharedFile.make(invoice.number, format, rows, numeric: [2, 3, 4], subtitle: sub)
+            if printNow {
+                let controller = UIPrintInteractionController.shared
+                controller.printingItem = result.url
+                controller.present(animated: true)
+            } else {
+                file = result
+            }
+        } catch { failed = true }
+    }
+}
